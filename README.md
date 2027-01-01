@@ -12,7 +12,7 @@
 - 🔒 تشفير **AES-256-GCM** داخل متصفحك قبل الرفع — Discord يشوف أجزاء مشفّرة بس.
 - 🔗 **Share**: زر مشاركة يعطيك رابط + صفحة تنزيل نظيفة لصديقك، بدون حساب وبدون تنزيل برامج.
   مفتاح فك التشفير داخل الرابط بعد `#`، والمتصفح ما يرسله لأي سيرفر.
-- 👁️ معاينة صور وفيديو وصوت وPDF داخل الصفحة.
+- 👁️ معاينة لكل الملفات داخل الصفحة: صور (مع تكبير)، فيديو، صوت، PDF، نصوص وأكواد، CSV/Excel كجدول، JSON، Markdown، محتويات ZIP، ونص Word/PowerPoint — وكلها تُفك محليًا في المتصفح.
 - 🔄 فهرس الملفات ينحفظ في القناة نفسها (واختياريًا محمي بكلمة مرور)،
   فتقدر تفتح موقعك من جهاز ثاني وتزامن ملفاتك.
 - 🗑️ حذف، بحث، ترتيب، تصدير/استيراد الفهرس.
@@ -32,12 +32,11 @@
 1. افتح [Discord Developer Portal](https://discord.com/developers/applications)
    ← **New Application** ← **Bot** ← **Reset Token** وانسخ التوكن.
 2. من **OAuth2 ← URL Generator**: اختر `bot` وصلاحيات
-   `View Channel`, `Send Messages`, `Attach Files`, `Read Message History`, `Manage Messages`،
+   `View Channel`, `Send Messages`, `Attach Files`, `Read Message History`, `Manage Messages`, `Manage Channels`،
    وافتح الرابط الناتج لإضافة البوت لسيرفرك الخاص.
-3. سوِّ قناة خاصة للتخزين (لا أحد يشوفها غيرك والبوت).
-4. فعّل **Developer Mode** في Discord (Settings ← Advanced)،
-   ثم كليك يمين على القناة ← **Copy Channel ID**.
-5. في موقعك: الصق التوكن وChannel ID واضغط «اتصال وفحص».
+3. في موقعك: اكتب **اسم البوت** والصق **التوكن** واضغط «اتصال وتجهيز تلقائي» —
+   قناة تخزين خاصة باسم `discord-cloud-web` تنوجد أو تنشأ تلقائيًا.
+   (إذا البوت ما عنده صلاحية إنشاء قنوات، بيطلع لك اختيار قناة من قائمتك.)
 
 ## المشاركة: مؤقتة أو دائمة؟
 
@@ -80,6 +79,7 @@ share.html          صفحة المشاركة العامة
 assets/app.js       منطق التطبيق واتصال Discord API
 assets/share.js     تجميع الملف وفك تشفيره عند المستلم
 assets/common.js    تشفير AES-GCM وأدوات مشتركة
+assets/preview.js   معاينة كل أنواع الملفات محليًا
 assets/style.css    الواجهة (عربي RTL، داكنة)
 worker/share-worker.js  Worker اختياري للمشاركة الدائمة
 tests/              اختبارات Node لأدوات التشفير

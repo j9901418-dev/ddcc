@@ -20,32 +20,30 @@
 </header>
 
 <main>
-  <section id="setupCard" class="card">
-    <h1>اربط قناة Discord الخاصة فيك</h1>
-    <p class="muted">كل شي يصير داخل متصفحك. التوكن ينحفظ في جهازك بس (localStorage) وما ينرسل لأي مكان غير Discord.
+  <section id="setupCard" class="card hero">
+    <div class="hero-icon">☁️</div>
+    <h1>سحابتك على Discord… بدون تنزيل</h1>
+    <p class="muted">سجّل باسم البوت والتوكن بس، وإحنا نجهّز قناة التخزين تلقائيًا.
+    التوكن ينحفظ في جهازك بس وما ينرسل لأي مكان غير Discord.
     <strong>لا تحط التوكن داخل ملفات المشروع ولا ترفعه على GitHub.</strong></p>
-    <form id="setupForm">
+    <form id="setupForm" class="setup-form">
+      <label>اسم البوت
+        <input id="inBotName" autocomplete="off" placeholder="مثال: MyCloudBot">
+      </label>
       <label>Bot Token
         <input id="inToken" type="password" autocomplete="off" placeholder="توكن البوت من Discord Developer Portal" required>
       </label>
-      <label>Channel ID (قناة خاصة للتخزين)
-        <input id="inChannel" inputmode="numeric" placeholder="مثال: 123456789012345678" required>
-      </label>
-      <label>كلمة مرور لحماية فهرس الملفات (اختياري، يُنصح فيه)
-        <input id="inPassword" type="password" autocomplete="new-password" placeholder="اتركها فاضية إذا ما تبغى">
-      </label>
-      <div class="row">
-        <button class="btn primary" type="submit">اتصال وفحص</button>
+      <button class="btn primary big wide" type="submit">🚀 اتصال وتجهيز تلقائي</button>
+      <div class="row center">
         <button class="btn ghost" type="button" id="btnHow">كيف أجهّز البوت؟</button>
       </div>
-      <p id="setupMsg" class="msg"></p>
+      <p id="setupMsg" class="msg center"></p>
     </form>
     <div id="howBox" class="how" hidden>
       <ol>
         <li>افتح <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a> ← New Application ← Bot ← Reset Token وانسخ التوكن.</li>
-        <li>من OAuth2 ← URL Generator: اختر <code>bot</code> وصلاحيات: View Channel, Send Messages, Attach Files, Read Message History, Manage Messages. افتح الرابط وأضف البوت لسيرفرك الخاص.</li>
-        <li>سوِّ قناة خاصة للتخزين، فعّل Developer Mode في Discord (Settings ← Advanced)، ثم كليك يمين على القناة ← Copy Channel ID.</li>
-        <li>الصق التوكن و Channel ID هنا واضغط اتصال.</li>
+        <li>من OAuth2 ← URL Generator: اختر <code>bot</code> وصلاحيات: View Channel, Send Messages, Attach Files, Read Message History, Manage Messages, Manage Channels. افتح الرابط وأضف البوت لسيرفرك الخاص.</li>
+        <li>ارجع هنا، اكتب اسم البوت والصق التوكن واضغط اتصال — قناة التخزين الخاصة تنشأ تلقائيًا باسم <code>discord-cloud-web</code>.</li>
       </ol>
     </div>
   </section>
@@ -76,7 +74,7 @@
         <button id="btnSync" class="btn ghost" type="button" title="قراءة فهرس الملفات من قناة Discord">🔄 مزامنة</button>
       </div>
     </div>
-    <p id="stats" class="muted small"></p>
+    <div id="stats" class="stats"></div>
     <div id="files" class="files"></div>
     <p id="empty" class="empty muted" hidden>ما فيه ملفات بعد. ارفع أول ملف فوق 👆</p>
   </section>
@@ -85,6 +83,10 @@
 <dialog id="settingsDlg">
   <form method="dialog" id="settingsForm">
     <h2>الإعدادات</h2>
+    <p id="connInfo" class="muted"></p>
+    <div class="row wrap">
+      <button class="btn ghost" type="button" id="btnChangeChannel">تغيير قناة التخزين</button>
+    </div>
     <label class="check"><input type="checkbox" id="setEncrypt"> تشفير الملفات AES-256 قبل الرفع (يُنصح فيه)</label>
     <label>حجم الجزء (MB)
       <input type="number" id="setChunk" min="1" max="9" step="0.5">
@@ -122,15 +124,28 @@
   والمتصفح ما يرسله لأي سيرفر.</p>
 </dialog>
 
-<dialog id="previewDlg">
+<dialog id="previewDlg" class="wide">
   <div class="row between"><h2 id="previewTitle"></h2>
   <button class="btn ghost" id="btnClosePreview" type="button">✕</button></div>
   <div id="previewBody"></div>
+  <div class="row wrap">
+    <button class="btn primary" id="btnPreviewShare" type="button">🔗 مشاركة</button>
+    <button class="btn" id="btnPreviewDownload" type="button">⬇️ تنزيل</button>
+  </div>
+</dialog>
+
+<dialog id="channelDlg">
+  <h2>اختر قناة التخزين</h2>
+  <p class="muted">ما قدرنا ننشئ قناة تلقائيًا (يمكن البوت ما عنده صلاحية Manage Channels).
+  اختر قناة خاصة من قائمتك:</p>
+  <div id="channelList" class="channel-list"></div>
+  <div class="row end"><button class="btn ghost" id="btnCloseChannel" type="button">إلغاء</button></div>
 </dialog>
 
 <div id="toast" role="status"></div>
 
 <script src="assets/common.js"></script>
+<script src="assets/preview.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>
