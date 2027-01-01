@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ملف مشترك — Discord Cloud Web</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E☁️%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="share-main">
+  <section class="card share-card">
+    <div class="share-icon" id="shareIcon">📄</div>
+    <h1 id="shareName">جارٍ قراءة الرابط…</h1>
+    <p id="shareMeta" class="muted"></p>
+    <div id="sharePreview"></div>
+    <div class="progress" id="shareProgress" hidden><div id="shareBar"></div></div>
+    <p id="shareMsg" class="msg"></p>
+    <div class="row center wrap">
+      <button class="btn primary big" id="btnDownload" type="button" disabled>⬇️ تنزيل الملف</button>
+      <button class="btn ghost big" id="btnPreview" type="button" disabled>👁️ معاينة</button>
+    </div>
+    <p class="muted small">الملف يتجمّع ويفك تشفيره داخل متصفحك. ما تحتاج حساب ولا تنزيل أي برنامج.</p>
+    <p class="muted small"><a href="./">Discord Cloud Web</a> — سوِّ سحابتك الخاصة على Discord</p>
+  </section>
+</main>
+<script src="assets/common.js"></script>
+<script src="assets/share.js"></script>
+</body>
+</html>

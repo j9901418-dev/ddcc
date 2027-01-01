@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discord Cloud Web — سحابتك على Discord بدون تنزيل</title>
+<meta name="description" content="حوّل سيرفر Discord الخاص فيك إلى تخزين سحابي من المتصفح، مع تشفير ومشاركة برابط. بدون تنزيل أي برنامج.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E☁️%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">☁️</span>
+    <div><strong>Discord Cloud Web</strong><small>تخزينك على Discord… من المتصفح، بدون تنزيل</small></div>
+  </div>
+  <div class="top-actions">
+    <span id="connState" class="pill muted">غير متصل</span>
+    <button id="btnSettings" class="btn ghost" type="button">⚙️ الإعدادات</button>
+  </div>
+</header>
+
+<main>
+  <section id="setupCard" class="card">
+    <h1>اربط قناة Discord الخاصة فيك</h1>
+    <p class="muted">كل شي يصير داخل متصفحك. التوكن ينحفظ في جهازك بس (localStorage) وما ينرسل لأي مكان غير Discord.
+    <strong>لا تحط التوكن داخل ملفات المشروع ولا ترفعه على GitHub.</strong></p>
+    <form id="setupForm">
+      <label>Bot Token
+        <input id="inToken" type="password" autocomplete="off" placeholder="توكن البوت من Discord Developer Portal" required>
+      </label>
+      <label>Channel ID (قناة خاصة للتخزين)
+        <input id="inChannel" inputmode="numeric" placeholder="مثال: 123456789012345678" required>
+      </label>
+      <label>كلمة مرور لحماية فهرس الملفات (اختياري، يُنصح فيه)
+        <input id="inPassword" type="password" autocomplete="new-password" placeholder="اتركها فاضية إذا ما تبغى">
+      </label>
+      <div class="row">
+        <button class="btn primary" type="submit">اتصال وفحص</button>
+        <button class="btn ghost" type="button" id="btnHow">كيف أجهّز البوت؟</button>
+      </div>
+      <p id="setupMsg" class="msg"></p>
+    </form>
+    <div id="howBox" class="how" hidden>
+      <ol>
+        <li>افتح <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a> ← New Application ← Bot ← Reset Token وانسخ التوكن.</li>
+        <li>من OAuth2 ← URL Generator: اختر <code>bot</code> وصلاحيات: View Channel, Send Messages, Attach Files, Read Message History, Manage Messages. افتح الرابط وأضف البوت لسيرفرك الخاص.</li>
+        <li>سوِّ قناة خاصة للتخزين، فعّل Developer Mode في Discord (Settings ← Advanced)، ثم كليك يمين على القناة ← Copy Channel ID.</li>
+        <li>الصق التوكن و Channel ID هنا واضغط اتصال.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="app" hidden>
+    <div id="drop" class="drop">
+      <div class="drop-inner">
+        <div class="drop-icon">📤</div>
+        <strong>اسحب ملفاتك هنا</strong>
+        <span class="muted">أو</span>
+        <label class="btn primary file-btn">اختر ملفات<input id="fileInput" type="file" multiple hidden></label>
+        <small class="muted">الملفات الكبيرة تتقسّم أجزاء 7.5MB وتتخزّن في قناتك، وتتشفّر AES-256 قبل ما تطلع من جهازك.</small>
+      </div>
+    </div>
+
+    <div id="uploads"></div>
+
+    <div class="toolbar">
+      <h2>ملفاتي <span id="fileCount" class="pill"></span></h2>
+      <div class="row">
+        <input id="search" type="search" placeholder="🔎 بحث بالاسم…">
+        <select id="sort">
+          <option value="new">الأحدث</option>
+          <option value="old">الأقدم</option>
+          <option value="name">الاسم</option>
+          <option value="size">الحجم</option>
+        </select>
+        <button id="btnSync" class="btn ghost" type="button" title="قراءة فهرس الملفات من قناة Discord">🔄 مزامنة</button>
+      </div>
+    </div>
+    <p id="stats" class="muted small"></p>
+    <div id="files" class="files"></div>
+    <p id="empty" class="empty muted" hidden>ما فيه ملفات بعد. ارفع أول ملف فوق 👆</p>
+  </section>
+</main>
+
+<dialog id="settingsDlg">
+  <form method="dialog" id="settingsForm">
+    <h2>الإعدادات</h2>
+    <label class="check"><input type="checkbox" id="setEncrypt"> تشفير الملفات AES-256 قبل الرفع (يُنصح فيه)</label>
+    <label>حجم الجزء (MB)
+      <input type="number" id="setChunk" min="1" max="9" step="0.5">
+      <small class="muted">الحد الآمن لبوتات Discord بدون Boost هو أقل من 10MB.</small>
+    </label>
+    <label>أجزاء تُرفع بنفس الوقت
+      <input type="number" id="setParallel" min="1" max="6" step="1">
+    </label>
+    <label>رابط Share Worker (اختياري — لمشاركة دائمة)
+      <input type="url" id="setWorker" placeholder="https://your-worker.workers.dev">
+      <small class="muted">بدونه، رابط المشاركة يشتغل تقريبًا ٢٤ ساعة وتقدر تولّد واحد جديد أي وقت.
+      مع Worker مجاني من Cloudflare (الكود في مجلد <code>worker/</code>) تصير المشاركة دائمة.</small>
+    </label>
+    <div class="row wrap">
+      <button class="btn ghost" type="button" id="btnExport">تصدير الفهرس</button>
+      <label class="btn ghost file-btn">استيراد فهرس<input id="importInput" type="file" accept="application/json" hidden></label>
+      <button class="btn danger" type="button" id="btnDisconnect">قطع الاتصال ومسح التوكن</button>
+    </div>
+    <div class="row end">
+      <button class="btn primary" value="save">حفظ</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="shareDlg">
+  <h2>🔗 مشاركة الملف</h2>
+  <p id="shareInfo" class="muted"></p>
+  <textarea id="shareLink" rows="4" readonly dir="ltr"></textarea>
+  <div class="row wrap">
+    <button class="btn primary" id="btnCopyShare" type="button">نسخ الرابط</button>
+    <a class="btn ghost" id="btnOpenShare" target="_blank" rel="noopener">فتح صفحة المشاركة</a>
+    <button class="btn ghost" id="btnCloseShare" type="button">إغلاق</button>
+  </div>
+  <p class="muted small">أي أحد معه الرابط يقدر ينزّل الملف. مفتاح فك التشفير داخل الرابط نفسه بعد علامة #،
+  والمتصفح ما يرسله لأي سيرفر.</p>
+</dialog>
+
+<dialog id="previewDlg">
+  <div class="row between"><h2 id="previewTitle"></h2>
+  <button class="btn ghost" id="btnClosePreview" type="button">✕</button></div>
+  <div id="previewBody"></div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script src="assets/common.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
