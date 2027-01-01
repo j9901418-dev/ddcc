@@ -4,21 +4,86 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Discord Cloud Web — سحابتك على Discord بدون تنزيل</title>
-<meta name="description" content="حوّل سيرفر Discord الخاص فيك إلى تخزين سحابي من المتصفح، مع تشفير ومشاركة برابط. بدون تنزيل أي برنامج.">
+<meta name="description" content="حوّل سيرفر Discord الخاص فيك إلى تخزين سحابي من المتصفح، مع تشفير ومشاركة عامة برابط للأصدقاء.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E☁️%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css">
+<style>
+:root{--bg:#0b0e17;--card:rgba(23,27,42,.9);--card2:#1d2236;--text:#f2f4fb;--muted:#9aa6c2;--accent:#5865f2;--accent2:#8b96ff;--ok:#3ba55d;--danger:#ed4245;--border:#2b3252;--shadow:0 24px 60px rgba(0,0,0,.45)}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--text);min-height:100vh;background:radial-gradient(1000px 560px at 88% -12%,rgba(88,101,242,.38),transparent 62%),radial-gradient(820px 500px at -8% 108%,rgba(59,165,93,.18),transparent 60%),var(--bg);background-attachment:fixed}
+a{color:var(--accent2)}code{background:#080a12;padding:.12em .45em;border-radius:6px;direction:ltr;display:inline-block}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.85rem 1.3rem;position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);background:rgba(11,14,23,.72);border-bottom:1px solid rgba(43,50,82,.7)}
+.brand{display:flex;gap:.75rem;align-items:center}.brand .logo{font-size:2.1rem}.brand small{display:block;color:var(--muted)}
+main{max-width:1040px;margin:0 auto;padding:1.4rem 1.1rem 3rem}
+.card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:1.7rem;box-shadow:var(--shadow)}
+.hero{text-align:center;padding:2.2rem 1.7rem}.hero-icon{font-size:4.2rem}.hero h1{font-size:1.9rem;margin:.7rem 0 .4rem}.hero p{max-width:560px;margin:.4rem auto 1.2rem}
+.setup-form{max-width:480px;margin:0 auto;text-align:right}
+label{display:block;margin:.95rem 0;font-weight:650}label small{font-weight:400;display:block;margin-top:.35rem;color:var(--muted)}
+input,select,textarea{width:100%;margin-top:.45rem;padding:.8rem .9rem;border-radius:12px;border:1px solid var(--border);background:rgba(8,10,18,.85);color:var(--text);font:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(88,101,242,.3)}
+.row{display:flex;gap:.6rem;align-items:center;margin-top:1rem}.row.wrap{flex-wrap:wrap}.row.center{justify-content:center}.row.between{justify-content:space-between}.row.end{justify-content:flex-end}
+.btn{border:1px solid var(--border);background:var(--card2);color:var(--text);padding:.68rem 1.15rem;border-radius:12px;cursor:pointer;font:inherit;font-weight:650;text-decoration:none;display:inline-flex;align-items:center;gap:.45rem;transition:.15s}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.18)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:linear-gradient(135deg,var(--accent),#7a5af8);border-color:transparent;color:#fff;box-shadow:0 10px 24px rgba(88,101,242,.38)}
+.btn.danger{background:transparent;border-color:rgba(237,66,69,.65);color:#ff8a8d}.btn.ghost{background:rgba(29,34,54,.55)}
+.btn.big{padding:.9rem 1.7rem;font-size:1.06rem}.btn.wide{width:100%;justify-content:center}.file-btn{cursor:pointer;margin:0}
+.pill{background:rgba(29,34,54,.8);border:1px solid var(--border);border-radius:999px;padding:.28rem .75rem;font-size:.86rem;white-space:nowrap}
+.pill.ok{color:#7ee2a3;border-color:rgba(59,165,93,.7)}
+.muted{color:var(--muted)}.small{font-size:.88rem}.center{text-align:center}
+.msg{min-height:1.4em}.msg.err{color:#ff8a8d}.msg.ok{color:#7ee2a3}
+.how{background:rgba(8,10,18,.7);border:1px dashed var(--border);border-radius:14px;padding:.7rem 1.3rem;margin:1.1rem auto 0;max-width:640px;text-align:right}
+.how li{margin:.55rem 0;line-height:1.75}
+.drop{border:2px dashed #3d4670;border-radius:22px;padding:2.4rem 1rem;text-align:center;background:linear-gradient(160deg,rgba(88,101,242,.13),rgba(59,165,93,.05));transition:.18s;margin-bottom:1.1rem}
+.drop.over{border-color:var(--accent2);background:rgba(88,101,242,.22)}
+.drop-inner{display:flex;flex-direction:column;gap:.6rem;align-items:center}.drop-icon{font-size:3rem}
+.upload{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:.9rem 1.05rem;margin:.65rem 0}
+.progress{height:11px;background:#080a12;border-radius:999px;overflow:hidden;margin-top:.55rem}
+.progress>div{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--accent),#7a5af8,var(--ok));transition:width .25s}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1.6rem}
+.toolbar .row{margin:0}.toolbar input{width:220px;margin:0}.toolbar select{width:auto;margin:0}
+.stats{display:flex;gap:.55rem;flex-wrap:wrap;margin:.7rem 0 0}
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:1rem;margin-top:1rem}
+.file{position:relative;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:1.15rem;display:flex;flex-direction:column;gap:.5rem;overflow:hidden;transition:.18s}
+.file::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,var(--accent),#7a5af8,var(--ok))}
+.file:hover{transform:translateY(-3px);border-color:#424b78;box-shadow:0 18px 40px rgba(0,0,0,.42)}
+.file .icon{font-size:2.5rem}.file .name{font-weight:750;word-break:break-word}.file .meta{color:var(--muted);font-size:.88rem;line-height:1.7}
+.file .actions{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:auto;padding-top:.6rem}
+.file .actions .btn{padding:.48rem .75rem;font-size:.92rem}
+.empty{text-align:center;padding:2.6rem 0}
+dialog{background:#151a2c;color:var(--text);border:1px solid var(--border);border-radius:20px;padding:1.5rem;width:min(580px,94vw);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(4,6,12,.72)}dialog.wide{width:min(920px,96vw)}
+.check{display:flex;gap:.6rem;align-items:center;font-weight:550}.check input{width:auto;margin:0}
+.channel-list{display:flex;flex-direction:column;gap:.55rem;max-height:50vh;overflow:auto;margin-top:1rem}
+.channel-list .btn{justify-content:flex-start}
+.preview-img{max-width:100%;max-height:68vh;display:block;margin:0 auto;border-radius:14px;cursor:zoom-in}
+.preview-img.zoomed{max-height:none;cursor:zoom-out}
+.preview-media{width:100%;max-height:68vh;border-radius:14px;background:#000}
+.preview-audio{width:100%}.audio-art{font-size:4.5rem;text-align:center;padding:1.4rem 0 .6rem}
+.preview-pdf{width:100%;height:68vh;border:0;border-radius:14px;background:#fff}
+.preview-code{background:#080a12;border:1px solid var(--border);border-radius:14px;padding:1rem;overflow:auto;max-height:62vh;font-size:.9rem;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.preview-text{background:rgba(8,10,18,.65);border:1px solid var(--border);border-radius:14px;padding:1.2rem;line-height:1.95;white-space:pre-wrap;max-height:62vh;overflow:auto}
+.table-wrap{overflow:auto;max-height:62vh;border:1px solid var(--border);border-radius:14px}
+.preview-table{border-collapse:collapse;width:100%;font-size:.92rem}
+.preview-table th,.preview-table td{padding:.55rem .75rem;border-bottom:1px solid rgba(43,50,82,.65);text-align:right;white-space:nowrap}
+.preview-table thead th{background:#1d2236;position:sticky;top:0}
+.binary-card{text-align:center;padding:1.2rem 0 .4rem}.binary-icon{font-size:4rem}
+.share-main{display:flex;align-items:center;justify-content:center;min-height:94vh}
+.share-card{text-align:center;max-width:640px;width:100%}.share-icon{font-size:4.4rem}.share-card h1{word-break:break-word}
+#toast{position:fixed;bottom:1.25rem;left:50%;transform:translate(-50%,16px);background:#0d1120;border:1px solid var(--border);color:var(--text);padding:.75rem 1.3rem;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:30;box-shadow:var(--shadow);max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:640px){.brand small{display:none}.toolbar input{width:150px}.hero h1{font-size:1.55rem}.card{padding:1.25rem}}
+
+</style>
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><span class="logo">☁️</span>
     <div><strong>Discord Cloud Web</strong><small>تخزينك على Discord… من المتصفح، بدون تنزيل</small></div>
   </div>
-  <div class="top-actions">
+  <div class="row" style="margin:0">
     <span id="connState" class="pill muted">غير متصل</span>
     <button id="btnSettings" class="btn ghost" type="button">⚙️ الإعدادات</button>
   </div>
 </header>
-
 <main>
   <section id="setupCard" class="card hero">
     <div class="hero-icon">☁️</div>
@@ -28,7 +93,7 @@
     <strong>لا تحط التوكن داخل ملفات المشروع ولا ترفعه على GitHub.</strong></p>
     <form id="setupForm" class="setup-form">
       <label>اسم البوت
-        <input id="inBotName" autocomplete="off" placeholder="مثال: MyCloudBot">
+        <input id="inBotName" autocomplete="off" value="Botwow">
       </label>
       <label>Bot Token
         <input id="inToken" type="password" autocomplete="off" placeholder="توكن البوت من Discord Developer Portal" required>
@@ -43,7 +108,7 @@
       <ol>
         <li>افتح <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a> ← New Application ← Bot ← Reset Token وانسخ التوكن.</li>
         <li>من OAuth2 ← URL Generator: اختر <code>bot</code> وصلاحيات: View Channel, Send Messages, Attach Files, Read Message History, Manage Messages, Manage Channels. افتح الرابط وأضف البوت لسيرفرك الخاص.</li>
-        <li>ارجع هنا، اكتب اسم البوت والصق التوكن واضغط اتصال — قناة التخزين الخاصة تنشأ تلقائيًا باسم <code>discord-cloud-web</code>.</li>
+        <li>ارجع هنا، اكتب اسم البوت والصق التوكن واضغط اتصال — قناة التخزين الخاصة تنشأ تلقائيًا باسم <code>discord-cloud-web</code>، وملفاتك الموجودة ما تنحذف.</li>
       </ol>
     </div>
   </section>
@@ -58,20 +123,16 @@
         <small class="muted">الملفات الكبيرة تتقسّم أجزاء 7.5MB وتتخزّن في قناتك، وتتشفّر AES-256 قبل ما تطلع من جهازك.</small>
       </div>
     </div>
-
     <div id="uploads"></div>
-
     <div class="toolbar">
       <h2>ملفاتي <span id="fileCount" class="pill"></span></h2>
       <div class="row">
         <input id="search" type="search" placeholder="🔎 بحث بالاسم…">
         <select id="sort">
-          <option value="new">الأحدث</option>
-          <option value="old">الأقدم</option>
-          <option value="name">الاسم</option>
-          <option value="size">الحجم</option>
+          <option value="new">الأحدث</option><option value="old">الأقدم</option>
+          <option value="name">الاسم</option><option value="size">الحجم</option>
         </select>
-        <button id="btnSync" class="btn ghost" type="button" title="قراءة فهرس الملفات من قناة Discord">🔄 مزامنة</button>
+        <button id="btnSync" class="btn ghost" type="button">🔄 مزامنة</button>
       </div>
     </div>
     <div id="stats" class="stats"></div>
@@ -84,35 +145,25 @@
   <form method="dialog" id="settingsForm">
     <h2>الإعدادات</h2>
     <p id="connInfo" class="muted"></p>
-    <div class="row wrap">
-      <button class="btn ghost" type="button" id="btnChangeChannel">تغيير قناة التخزين</button>
-    </div>
+    <div class="row wrap"><button class="btn ghost" type="button" id="btnChangeChannel">تغيير قناة التخزين</button></div>
     <label class="check"><input type="checkbox" id="setEncrypt"> تشفير الملفات AES-256 قبل الرفع (يُنصح فيه)</label>
-    <label>حجم الجزء (MB)
-      <input type="number" id="setChunk" min="1" max="9" step="0.5">
-      <small class="muted">الحد الآمن لبوتات Discord بدون Boost هو أقل من 10MB.</small>
-    </label>
-    <label>أجزاء تُرفع بنفس الوقت
-      <input type="number" id="setParallel" min="1" max="6" step="1">
-    </label>
-    <label>رابط Share Worker (اختياري — لمشاركة دائمة)
+    <label>حجم الجزء (MB)<input type="number" id="setChunk" min="1" max="9" step="0.5">
+      <small>الحد الآمن لبوتات Discord بدون Boost هو أقل من 10MB.</small></label>
+    <label>أجزاء تُرفع بنفس الوقت<input type="number" id="setParallel" min="1" max="6" step="1"></label>
+    <label>رابط Share Worker (اختياري — لمشاركة عامة دائمة)
       <input type="url" id="setWorker" placeholder="https://your-worker.workers.dev">
-      <small class="muted">بدونه، رابط المشاركة يشتغل تقريبًا ٢٤ ساعة وتقدر تولّد واحد جديد أي وقت.
-      مع Worker مجاني من Cloudflare (الكود في مجلد <code>worker/</code>) تصير المشاركة دائمة.</small>
-    </label>
+      <small>بدونه رابط المشاركة العام يشتغل تقريبًا ٢٤ ساعة وتقدر تولّد جديد أي وقت.</small></label>
     <div class="row wrap">
       <button class="btn ghost" type="button" id="btnExport">تصدير الفهرس</button>
       <label class="btn ghost file-btn">استيراد فهرس<input id="importInput" type="file" accept="application/json" hidden></label>
       <button class="btn danger" type="button" id="btnDisconnect">قطع الاتصال ومسح التوكن</button>
     </div>
-    <div class="row end">
-      <button class="btn primary" value="save">حفظ</button>
-    </div>
+    <div class="row end"><button class="btn primary" value="save">حفظ</button></div>
   </form>
 </dialog>
 
 <dialog id="shareDlg">
-  <h2>🔗 مشاركة الملف</h2>
+  <h2>🔗 مشاركة عامة</h2>
   <p id="shareInfo" class="muted"></p>
   <textarea id="shareLink" rows="4" readonly dir="ltr"></textarea>
   <div class="row wrap">
@@ -120,8 +171,7 @@
     <a class="btn ghost" id="btnOpenShare" target="_blank" rel="noopener">فتح صفحة المشاركة</a>
     <button class="btn ghost" id="btnCloseShare" type="button">إغلاق</button>
   </div>
-  <p class="muted small">أي أحد معه الرابط يقدر ينزّل الملف. مفتاح فك التشفير داخل الرابط نفسه بعد علامة #،
-  والمتصفح ما يرسله لأي سيرفر.</p>
+  <p class="muted small">أي صديق معه الرابط يقدر يعاين وينزّل بدون حساب. مفتاح فك التشفير داخل الرابط بعد # وما يوصل لأي سيرفر.</p>
 </dialog>
 
 <dialog id="previewDlg" class="wide">
@@ -136,16 +186,625 @@
 
 <dialog id="channelDlg">
   <h2>اختر قناة التخزين</h2>
-  <p class="muted">ما قدرنا ننشئ قناة تلقائيًا (يمكن البوت ما عنده صلاحية Manage Channels).
-  اختر قناة خاصة من قائمتك:</p>
+  <p class="muted">ما قدرنا ننشئ قناة تلقائيًا (يمكن البوت ما عنده صلاحية Manage Channels). اختر قناة خاصة:</p>
   <div id="channelList" class="channel-list"></div>
   <div class="row end"><button class="btn ghost" id="btnCloseChannel" type="button">إلغاء</button></div>
 </dialog>
 
 <div id="toast" role="status"></div>
+<script>
+/* Discord Cloud Web v2 — core: crypto, encoding, universal preview.
+   Built from scratch for GitHub Pages, inspired by Discord-Free-Cloud:
+   your Discord server is the storage, files are split + encrypted in-browser. */
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function fmtBytes(n){const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++;}return (i?n.toFixed(n>=100?0:1):n)+' '+u[i];}
+function fmtDate(ts){try{return new Date(ts).toLocaleString('ar-SA',{dateStyle:'medium',timeStyle:'short'});}catch(e){return new Date(ts).toLocaleString();}}
+function b64u(bytes){let bin='';const a=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);for(let i=0;i<a.length;i+=32768)bin+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function unb64u(str){const b=str.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-str.length%4)%4);const bin=atob(b);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
+const jsonB64 = (o) => b64u(new TextEncoder().encode(JSON.stringify(o)));
+const b64Json = (s) => JSON.parse(new TextDecoder().decode(unb64u(s)));
+const randomId = () => b64u(crypto.getRandomValues(new Uint8Array(9)));
+const canonical = (url) => { try{const u=new URL(url);u.search='';return u.toString();}catch(e){return url;} };
+function signedExpiry(url){try{const ex=new URL(url).searchParams.get('ex');return ex?parseInt(ex,16)*1000:null;}catch(e){return null;}}
 
-<script src="assets/common.js"></script>
-<script src="assets/preview.js"></script>
-<script src="assets/app.js"></script>
+/* AES-256-GCM per file; IV = salt(8) || chunk index(4) */
+async function newFileKey(){const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);return b64u(new Uint8Array(await crypto.subtle.exportKey('raw',k)));}
+function chunkIv(salt,index){const iv=new Uint8Array(12);iv.set(unb64u(salt).subarray(0,8));new DataView(iv.buffer).setUint32(8,index);return iv;}
+async function cryptChunk(mode,keyB64,salt,index,data){
+  const key=await crypto.subtle.importKey('raw',unb64u(keyB64),{name:'AES-GCM'},false,[mode]);
+  return crypto.subtle[mode]({name:'AES-GCM',iv:chunkIv(salt,index)},key,data);
+}
+const encryptChunk=(k,s,i,d)=>cryptChunk('encrypt',k,s,i,d);
+const decryptChunk=(k,s,i,d)=>cryptChunk('decrypt',k,s,i,d);
+
+/* Optional password-sealed manifest (back-compat with v1 files) */
+async function pwKey(password,salt,usage){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:210000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,[usage]);
+}
+async function unsealJson(payload,password){
+  const key=await pwKey(password,unb64u(payload.salt),'decrypt');
+  const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(payload.iv)},key,unb64u(payload.data));
+  return JSON.parse(new TextDecoder().decode(data));
+}
+
+/* ---------- Universal preview ---------- */
+const extOf=(name)=>{const m=String(name).toLowerCase().match(/\.([a-z0-9]+)$/);return m?m[1]:'';};
+function kindOf(file){
+  const t=file.type||'',e=extOf(file.name);
+  if(t.startsWith('image/')||['png','jpg','jpeg','gif','webp','bmp','svg','avif','ico'].includes(e))return'image';
+  if(t.startsWith('video/')||['mp4','webm','mov','m4v','ogv'].includes(e))return'video';
+  if(t.startsWith('audio/')||['mp3','wav','ogg','m4a','flac','aac'].includes(e))return'audio';
+  if(t==='application/pdf'||e==='pdf')return'pdf';
+  if(['docx','xlsx','pptx','odt','ods','odp'].includes(e))return'office';
+  if(['zip','jar','apk','epub'].includes(e))return'zip';
+  if(e==='csv'||e==='tsv')return'csv';
+  if(e==='json')return'json';
+  if(t.startsWith('text/')||['txt','log','md','xml','html','css','js','ts','py','java','c','cpp','cs','php','rb','go','rs','sh','bat','ps1','yml','yaml','toml','ini','sql','srt'].includes(e))return'text';
+  return'binary';
+}
+function iconFor(file){return{image:'🖼️',video:'🎬',audio:'🎵',pdf:'📕',office:'📄',zip:'🗜️',csv:'📊',json:'🧾',text:'📄',binary:'📦'}[kindOf(file)];}
+
+function parseZip(buffer){
+  const v=new DataView(buffer),len=buffer.byteLength;let eocd=-1;
+  for(let i=len-22;i>=Math.max(0,len-22-65536);i--)if(v.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  if(eocd<0)throw new Error('مو ملف ZIP صالح');
+  const count=v.getUint16(eocd+10,true);let off=v.getUint32(eocd+16,true);
+  const entries=[],dec=new TextDecoder();
+  for(let n=0;n<count;n++){
+    if(v.getUint32(off,true)!==0x02014b50)break;
+    const nameLen=v.getUint16(off+28,true),extraLen=v.getUint16(off+30,true),commentLen=v.getUint16(off+32,true);
+    entries.push({name:dec.decode(new Uint8Array(buffer,off+46,nameLen)),
+      method:v.getUint16(off+10,true),compSize:v.getUint32(off+20,true),
+      size:v.getUint32(off+24,true),localOff:v.getUint32(off+42,true)});
+    off+=46+nameLen+extraLen+commentLen;
+  }
+  return entries;
+}
+async function extractEntry(buffer,entry){
+  const v=new DataView(buffer);
+  const start=entry.localOff+30+v.getUint16(entry.localOff+26,true)+v.getUint16(entry.localOff+28,true);
+  const data=buffer.slice(start,start+entry.compSize);
+  if(entry.method===0)return data;
+  if(entry.method===8)return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+  throw new Error('طريقة ضغط غير مدعومة');
+}
+const decodeEnt=(s)=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(+n)).replace(/&amp;/g,'&');
+function xmlText(xml,paras){let s=xml;(paras||[]).forEach(t=>{s=s.replace(new RegExp('</'+t+'>','g'),'\n');});return decodeEnt(s.replace(/<[^>]+>/g,'')).replace(/\n{3,}/g,'\n\n').trim();}
+async function officePreview(buffer,ext){
+  const entries=parseZip(buffer),dec=new TextDecoder();
+  const read=async(name)=>{const e=entries.find(x=>x.name===name);return e?dec.decode(await extractEntry(buffer,e)):'';};
+  if(ext==='docx')return{text:xmlText(await read('word/document.xml'),['w:p'])};
+  if(['odt','ods','odp'].includes(ext))return{text:xmlText(await read('content.xml'),['text:p','text:h','table:table-row'])};
+  if(ext==='pptx'){
+    const slides=entries.filter(e=>/^ppt\/slides\/slide\d+\.xml$/.test(e.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+    const out=[];
+    for(let i=0;i<slides.length;i++){const xml=dec.decode(await extractEntry(buffer,slides[i]));
+      out.push('— شريحة '+(i+1)+' —\n'+[...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m=>decodeEnt(m[1])).join('\n'));}
+    return{text:out.join('\n\n')};
+  }
+  if(ext==='xlsx'){
+    const shared=[...(await read('xl/sharedStrings.xml')).matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>xmlText(m[1]));
+    const sheetEntry=entries.find(e=>/^xl\/worksheets\/sheet\d+\.xml$/.test(e.name));
+    const sheet=sheetEntry?await read(sheetEntry.name):'';
+    const rows=[];
+    for(const rm of sheet.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)){
+      const cells=[];
+      for(const c of rm[1].matchAll(/<c([^>]*)>([\s\S]*?)<\/c>/g)){
+        const type=(c[1].match(/\st="(\w+)"/)||[])[1];
+        const val=(c[2].match(/<v>([^<]*)<\/v>/)||[])[1]||xmlText(c[2]);
+        cells.push(type==='s'?(shared[+val]||''):decodeEnt(val));
+      }
+      rows.push(cells);if(rows.length>=60)break;
+    }
+    return{table:rows};
+  }
+  return{text:''};
+}
+function tableHtml(rows){
+  if(!rows.length)return'<p class="muted">ما فيه بيانات للعرض.</p>';
+  const head=rows[0];
+  return'<div class="table-wrap"><table class="preview-table"><thead><tr>'+head.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.slice(1).map(r=>'<tr>'+head.map((_,i)=>'<td>'+esc(r[i]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function parseCsv(text,delim){
+  const rows=[];let row=[],cell='',quoted=false;
+  for(let i=0;i<text.length&&rows.length<101;i++){const ch=text[i];
+    if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}
+    else if(ch==='"')quoted=true;
+    else if(ch===delim){row.push(cell);cell='';}
+    else if(ch==='\n'){row.push(cell.replace(/\r$/,''));rows.push(row);row=[];cell='';}
+    else cell+=ch;}
+  if(cell||row.length){row.push(cell);rows.push(row);}
+  return rows;
+}
+async function renderPreview(container,file,blob){
+  const kind=kindOf(file),url=URL.createObjectURL(blob);
+  container.innerHTML='';
+  const wrap=document.createElement('div');container.appendChild(wrap);
+  try{
+    if(kind==='image'){
+      wrap.innerHTML='<img class="preview-img" alt="" title="اضغط للتكبير">';
+      const img=wrap.querySelector('img');img.src=url;
+      img.onclick=()=>img.classList.toggle('zoomed');
+      img.onload=()=>{const n=document.createElement('p');n.className='muted small center';
+        n.textContent=img.naturalWidth+' × '+img.naturalHeight+' بكسل • '+fmtBytes(file.size);wrap.appendChild(n);};
+    }else if(kind==='video'){wrap.innerHTML='<video class="preview-media" controls autoplay playsinline></video>';wrap.querySelector('video').src=url;}
+    else if(kind==='audio'){wrap.innerHTML='<div class="audio-art">🎵</div><audio class="preview-audio" controls autoplay></audio>';wrap.querySelector('audio').src=url;}
+    else if(kind==='pdf'){wrap.innerHTML='<iframe class="preview-pdf" title="PDF"></iframe>';wrap.querySelector('iframe').src=url;}
+    else if(kind==='zip'){
+      const entries=parseZip(await blob.arrayBuffer()).filter(e=>!e.name.endsWith('/'));
+      wrap.innerHTML='<p class="muted">🗜️ '+entries.length+' ملف داخل الأرشيف • '+fmtBytes(entries.reduce((s,e)=>s+e.size,0))+' بعد فك الضغط</p>'+
+        '<div class="table-wrap"><table class="preview-table"><thead><tr><th>الملف</th><th>الحجم</th></tr></thead><tbody>'+
+        entries.slice(0,300).map(e=>'<tr><td dir="ltr" style="text-align:left">'+esc(e.name)+'</td><td>'+fmtBytes(e.size)+'</td></tr>').join('')+
+        '</tbody></table></div>';
+    }else if(kind==='office'){
+      const r=await officePreview(await blob.arrayBuffer(),extOf(file.name));
+      wrap.innerHTML=r.table?tableHtml(r.table):(r.text?'<div class="preview-text">'+esc(r.text)+'</div>':'<p class="muted">ما قدرنا نستخرج نص — نزّل الملف.</p>');
+    }else if(kind==='csv'){
+      wrap.innerHTML=tableHtml(parseCsv((await blob.text()).slice(0,512000),extOf(file.name)==='tsv'?'\t':','));
+    }else if(kind==='json'){
+      const text=await blob.text();let pretty=text;
+      try{pretty=JSON.stringify(JSON.parse(text),null,2);}catch(e){}
+      wrap.innerHTML='<pre class="preview-code" dir="ltr"></pre>';
+      wrap.querySelector('pre').textContent=pretty.slice(0,200000);
+    }else if(kind==='text'){
+      const text=await blob.text();
+      wrap.innerHTML='<p class="muted small">'+text.split('\n').length+' سطر • '+fmtBytes(file.size)+'</p><pre class="preview-code"></pre>';
+      wrap.querySelector('pre').textContent=text.slice(0,300000);
+    }else{
+      const buffer=await blob.arrayBuffer();
+      const bytes=new Uint8Array(buffer.slice(0,262144));const strings=[];let cur='';
+      for(const b of bytes){if(b>=32&&b<127)cur+=String.fromCharCode(b);else{if(cur.length>=5)strings.push(cur);cur='';}if(strings.length>=60)break;}
+      wrap.innerHTML='<div class="binary-card"><div class="binary-icon">📦</div><p><strong>'+esc(file.name)+'</strong><br><span class="muted">'+
+        esc(file.type||'نوع غير معروف')+' • '+fmtBytes(file.size)+'</span></p></div>'+
+        (strings.length?'<h3>نصوص داخل الملف</h3><pre class="preview-code" dir="ltr">'+esc(strings.join('\n'))+'</pre>':'');
+    }
+  }catch(e){
+    wrap.innerHTML='<p class="msg err">تعذّرت المعاينة: '+esc(e.message)+' — تقدر تنزّل الملف.</p>';
+  }
+  return url;
+}
+
+/* Discord Cloud Web v2 — app.
+   Storage = a private channel in your Discord server (found or created,
+   never deleted). Files split into 7.5MB AES-256-GCM encrypted chunks.
+   Manifest format stays compatible with v1 so existing files keep working. */
+'use strict';
+const API='https://discord.com/api/v10';
+const STORAGE_CHANNEL='discord-cloud-web';
+const LS={cfg:'dcw.config',files:'dcw.files',settings:'dcw.settings'};
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}};
+const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let config=load(LS.cfg,null);
+let settings=load(LS.settings,{encrypt:true,chunkMB:7.5,parallel:3,worker:''});
+let files=load(LS.files,[]);
+let sessionPassword='';
+let previewFile=null;
+
+function toast(text){const t=$('toast');t.textContent=text;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3400);}
+
+/* Every request has a timeout — the UI can never hang forever. */
+async function api(path,opts){
+  opts=opts||{};
+  for(let attempt=0;attempt<5;attempt++){
+    let res;
+    try{
+      res=await fetch(API+path,{method:opts.method||'GET',
+        headers:Object.assign({Authorization:'Bot '+config.token},opts.headers||{}),
+        body:opts.body,signal:AbortSignal.timeout(20000)});
+    }catch(e){
+      throw new Error(e.name==='TimeoutError'
+        ? 'Discord ما رد خلال ٢٠ ثانية — تأكد من النت وجرّب مرة ثانية'
+        : 'ما قدرنا نوصل لـ Discord: '+e.message);
+    }
+    if(res.status===429){
+      const j=await res.json().catch(()=>({}));
+      await sleep(((j.retry_after||2)+0.3)*1000);continue;
+    }
+    if(!res.ok){
+      const j=await res.json().catch(()=>({}));
+      throw new Error('Discord '+res.status+(j.message?': '+j.message:''));
+    }
+    return res.status===204?null:res.json();
+  }
+  throw new Error('Discord rate limit — جرّب بعد شوي');
+}
+
+async function uploadAttachment(filename,blob,content){
+  const form=new FormData();
+  form.append('payload_json',JSON.stringify({content,attachments:[{id:0,filename}]}));
+  form.append('files[0]',blob,filename);
+  const msg=await api('/channels/'+config.channelId+'/messages',{method:'POST',body:form});
+  const att=msg.attachments&&msg.attachments[0];
+  if(!att)throw new Error('Discord ما رجّع المرفق');
+  return{messageId:msg.id,attachmentId:att.id,url:canonical(att.url),size:att.size};
+}
+
+async function refreshUrls(chunks){
+  const urls=chunks.map(c=>c.u),out=[];
+  for(let i=0;i<urls.length;i+=50){
+    const batch=urls.slice(i,i+50);
+    const j=await api('/attachments/refresh-urls',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({attachment_urls:batch})});
+    const map={};(j.refreshed_urls||[]).forEach(r=>{map[canonical(r.original)]=r.refreshed;});
+    batch.forEach(u=>out.push(map[canonical(u)]||u));
+  }
+  return out;
+}
+
+async function fetchChunk(url){
+  try{
+    const res=await fetch(url,{signal:AbortSignal.timeout(60000)});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    return await res.arrayBuffer();
+  }catch(e){
+    const alt=url.replace('cdn.discordapp.com','media.discordapp.net');
+    if(alt!==url){const res=await fetch(alt);if(res.ok)return await res.arrayBuffer();}
+    throw new Error('تعذّر جلب جزء من Discord ('+e.message+'). إذا رفعت الملف من عنوان موقع مختلف، افتح نفس العنوان اللي رفعت منه.');
+  }
+}
+
+/* ---------- Connect: bot name + token, channel found/created, never deleted ---------- */
+async function listTextChannels(){
+  const guilds=await api('/users/@me/guilds');
+  const channels=[];
+  for(const g of guilds){
+    try{
+      const list=await api('/guilds/'+g.id+'/channels');
+      list.filter(c=>c.type===0).forEach(c=>channels.push({guildId:g.id,guildName:g.name,channelId:c.id,name:c.name}));
+    }catch(e){/* no access to this guild */}
+  }
+  return{guilds,channels};
+}
+async function resolveChannel(){
+  const{guilds,channels}=await listTextChannels();
+  const existing=channels.find(c=>c.name===STORAGE_CHANNEL);
+  if(existing)return existing;
+  for(const g of guilds){
+    try{
+      const created=await api('/guilds/'+g.id+'/channels',{method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:STORAGE_CHANNEL,type:0,
+          topic:'Discord Cloud Web storage — لا تحذف هذه القناة',
+          permission_overwrites:[{id:g.id,type:0,deny:'1024'}]})});
+      return{guildId:g.id,guildName:g.name,channelId:created.id,name:created.name};
+    }catch(e){/* try next guild */}
+  }
+  return null;
+}
+function pickChannel(channels){
+  return new Promise((resolve)=>{
+    const list=$('channelList');
+    list.innerHTML=channels.length
+      ?channels.map((c,i)=>'<button class="btn ghost" data-i="'+i+'" type="button">#'+esc(c.name)+' <span class="muted">— '+esc(c.guildName)+'</span></button>').join('')
+      :'<p class="msg err">البوت مو مضاف لأي سيرفر بعد. أضفه من رابط OAuth2 ثم جرّب مرة ثانية.</p>';
+    const dlg=$('channelDlg');
+    const done=(v)=>{dlg.close();resolve(v);};
+    list.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>done(channels[+b.dataset.i]));
+    $('btnCloseChannel').onclick=()=>done(null);
+    dlg.showModal();
+  });
+}
+async function connect(botName,token,msgEl){
+  config={token,channelId:'',botName:botName||'Botwow'};
+  msgEl.textContent='١/٣ فحص التوكن مع Discord…';
+  const me=await api('/users/@me');
+  msgEl.textContent='٢/٣ البوت '+me.username+' اشتغل — البحث عن قناة التخزين…';
+  let target=await resolveChannel();
+  if(!target){
+    msgEl.textContent='ما قدرنا ننشئ قناة تلقائيًا — اختر قناة التخزين بنفسك:';
+    target=await pickChannel((await listTextChannels()).channels);
+    if(!target)throw new Error('ما اخترت قناة تخزين');
+  }
+  msgEl.textContent='٣/٣ تجهيز ملفاتك…';
+  config.channelId=target.channelId;config.guildId=target.guildId;
+  config.channelName=target.name;config.botUsername=me.username;
+  save(LS.cfg,config);
+  return{me,target};
+}
+
+/* ---------- Sync existing files from the channel (read-only) ---------- */
+async function syncFromChannel(silent){
+  if(!config||!config.channelId)return;
+  if(!silent)toast('🔄 جارٍ المزامنة من القناة…');
+  try{
+    const manifests=[];let before='';
+    for(let page=0;page<10;page++){
+      const msgs=await api('/channels/'+config.channelId+'/messages?limit=100'+(before?'&before='+before:''));
+      if(!msgs.length)break;
+      before=msgs[msgs.length-1].id;
+      msgs.forEach(msg=>(msg.attachments||[]).forEach(att=>{
+        if(att.filename.endsWith('.dfc.json'))manifests.push({u:canonical(att.url),messageId:msg.id});
+      }));
+      if(msgs.length<100)break;
+    }
+    if(!manifests.length){if(!silent)toast('ما لقيت ملفات سابقة في القناة');return;}
+    const urls=await refreshUrls(manifests);
+    let locked=0;
+    for(let i=0;i<urls.length;i++){
+      try{
+        const res=await fetch(urls[i]);
+        if(!res.ok)continue;
+        let payload=await res.json();
+        if(payload.enc){
+          if(!sessionPassword){
+            const pw=prompt('فهرس بعض الملفات محمي بكلمة مرور. اكتبها لفكّه:');
+            if(!pw){locked++;continue;}
+            sessionPassword=pw;
+          }
+          payload=await unsealJson(payload,sessionPassword);
+        }
+        payload.manifestMessageId=manifests[i].messageId;
+        const idx=files.findIndex(f=>f.id===payload.id);
+        if(idx>=0)files[idx]=payload;else files.push(payload);
+      }catch(e){locked++;}
+    }
+    files.sort((a,b)=>b.created-a.created);
+    save(LS.files,files);render();
+    if(!silent)toast('✅ مزامنة تمام — '+files.length+' ملف'+(locked?' ('+locked+' ما انفك)':''));
+  }catch(e){if(!silent)toast('❌ المزامنة فشلت: '+e.message);}
+}
+
+/* ---------- Upload ---------- */
+async function uploadFile(file){
+  const chunkSize=Math.floor(settings.chunkMB*1024*1024);
+  const total=Math.max(1,Math.ceil(file.size/chunkSize));
+  const id=randomId(),encrypted=!!settings.encrypt;
+  const key=encrypted?await newFileKey():'';
+  const salt=encrypted?b64u(crypto.getRandomValues(new Uint8Array(8))):'';
+  const box=document.createElement('div');box.className='upload';
+  box.innerHTML='<strong></strong> <span class="muted"></span><div class="progress"><div></div></div><small class="muted"></small>';
+  box.querySelector('strong').textContent='📤 '+file.name;
+  $('uploads').prepend(box);
+  const bar=box.querySelector('.progress>div'),note=box.querySelector('small'),pct=box.querySelector('span');
+  const chunks=new Array(total);let done=0,next=0,failed=null;
+  async function worker(){
+    while(next<total&&!failed){
+      const i=next++;
+      try{
+        let data=await file.slice(i*chunkSize,(i+1)*chunkSize).arrayBuffer();
+        if(encrypted)data=await encryptChunk(key,salt,i,data);
+        chunks[i]=await uploadAttachment('part-'+String(i+1).padStart(4,'0')+'.bin',
+          new Blob([data]),'🧩 '+file.name+' — جزء '+(i+1)+'/'+total);
+        done++;const p=Math.round(done/total*100);
+        bar.style.width=p+'%';pct.textContent=p+'%';
+        note.textContent='جزء '+done+' من '+total+' • '+fmtBytes(file.size);
+      }catch(e){failed=e;}
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(settings.parallel,total)},worker));
+  if(failed){note.textContent='❌ فشل الرفع: '+failed.message;note.style.color='#ff8a8d';throw failed;}
+  const manifest={v:1,id,name:file.name,size:file.size,type:file.type||'application/octet-stream',
+    created:Date.now(),chunkSize,encrypted,key,salt,channelId:config.channelId,
+    chunks:chunks.map(c=>({m:c.messageId,a:c.attachmentId,u:c.url,s:c.size}))};
+  note.textContent='حفظ فهرس الملف في القناة…';
+  try{
+    const saved=await uploadAttachment(id+'.dfc.json',
+      new Blob([JSON.stringify(manifest)],{type:'application/json'}),'📦 فهرس: '+file.name);
+    manifest.manifestMessageId=saved.messageId;
+  }catch(e){note.textContent='⚠️ انرفع الملف، بس ما انحفظ فهرسه: '+e.message;}
+  files.unshift(manifest);save(LS.files,files);render();
+  bar.style.width='100%';pct.textContent='100%';
+  note.textContent='✅ تم — '+total+' جزء • '+fmtBytes(file.size);
+  setTimeout(()=>box.remove(),6000);
+  toast('✅ انرفع '+file.name);
+}
+
+/* ---------- Download / preview / public share / delete ---------- */
+async function downloadBlob(manifest,onProgress){
+  const urls=await refreshUrls(manifest.chunks);
+  const parts=[];
+  for(let i=0;i<urls.length;i++){
+    let data=await fetchChunk(urls[i]);
+    if(manifest.encrypted)data=await decryptChunk(manifest.key,manifest.salt,i,data);
+    parts.push(data);
+    if(onProgress)onProgress(i+1,urls.length);
+  }
+  return new Blob(parts,{type:manifest.type});
+}
+async function doDownload(m){
+  toast('⬇️ جارٍ تجهيز '+m.name+'…');
+  try{
+    const blob=await downloadBlob(m);
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=m.name;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }catch(e){toast('❌ '+e.message);}
+}
+async function doPreview(m){
+  previewFile=m;
+  $('previewTitle').textContent=iconFor(m)+' '+m.name;
+  $('previewBody').innerHTML='<p class="muted">جارٍ التحميل وفك التشفير…</p><div class="progress"><div id="previewBar"></div></div>';
+  $('previewDlg').showModal();
+  try{
+    const blob=await downloadBlob(m,(done,total)=>{
+      const bar=$('previewBar');if(bar)bar.style.width=Math.round(done/total*100)+'%';
+    });
+    await renderPreview($('previewBody'),m,blob);
+  }catch(e){
+    $('previewBody').innerHTML='<p class="msg err"></p>';
+    $('previewBody').firstElementChild.textContent=e.message;
+  }
+}
+async function doShare(m){
+  toast('🔗 جارٍ تجهيز رابط المشاركة العام…');
+  try{
+    let payload,info;
+    if(settings.worker){
+      payload={v:1,name:m.name,size:m.size,type:m.type,encrypted:m.encrypted,key:m.key,salt:m.salt,
+        worker:settings.worker.replace(/\/$/,''),channel:m.channelId||config.channelId,
+        messages:m.chunks.map(c=>c.m)};
+      info='رابط عام دائم عبر Share Worker — أي صديق معه الرابط يقدر ينزّل ويعاين بدون حساب.';
+    }else{
+      const urls=await refreshUrls(m.chunks);
+      const exp=signedExpiry(urls[0]);
+      payload={v:1,name:m.name,size:m.size,type:m.type,encrypted:m.encrypted,key:m.key,salt:m.salt,exp,urls};
+      info='رابط عام ينتهي '+(exp?fmtDate(exp):'بعد تقريبًا ٢٤ ساعة')+
+        '. ارسله لأصدقائك، وتقدر تولّد جديد أي وقت. للمشاركة الدائمة فعّل Share Worker من الإعدادات.';
+      if(urls.length>60)info+=' الملف كبير فالرابط طويل — الـ Worker أفضل هنا.';
+    }
+    const link=new URL('share.html',location.href).href+'#d='+jsonB64(payload);
+    $('shareInfo').textContent=m.name+' • '+fmtBytes(m.size)+' — '+info;
+    $('shareLink').value=link;
+    $('btnOpenShare').href=link;
+    $('shareDlg').showModal();
+  }catch(e){toast('❌ '+e.message);}
+}
+async function doDelete(m){
+  if(!confirm('حذف «'+m.name+'» نهائيًا من قناة Discord؟'))return;
+  toast('🗑️ جارٍ الحذف…');
+  const ids=m.chunks.map(c=>c.m);
+  if(m.manifestMessageId)ids.push(m.manifestMessageId);
+  for(const id of ids){
+    try{await api('/channels/'+config.channelId+'/messages/'+id,{method:'DELETE'});}catch(e){}
+    await sleep(250);
+  }
+  files=files.filter(f=>f.id!==m.id);
+  save(LS.files,files);render();
+  toast('🗑️ انحذف '+m.name);
+}
+
+/* ---------- Render ---------- */
+function render(){
+  const q=($('search').value||'').trim().toLowerCase(),sort=$('sort').value;
+  const list=files.filter(f=>f.name.toLowerCase().includes(q)).sort((a,b)=>
+    sort==='old'?a.created-b.created:sort==='name'?a.name.localeCompare(b.name):
+    sort==='size'?b.size-a.size:b.created-a.created);
+  $('fileCount').textContent=files.length;
+  $('stats').innerHTML=files.length
+    ?'<span class="pill">📁 '+files.length+' ملف</span><span class="pill">💾 '+
+      fmtBytes(files.reduce((s,f)=>s+f.size,0))+'</span><span class="pill">🔒 مشفّرة AES-256</span>'
+    :'';
+  $('empty').hidden=list.length>0;
+  $('files').innerHTML=list.map(m=>
+    '<article class="file" data-id="'+esc(m.id)+'"><div class="icon">'+iconFor(m)+'</div>'+
+    '<div class="name">'+esc(m.name)+'</div>'+
+    '<div class="meta">'+fmtBytes(m.size)+' • '+m.chunks.length+' جزء • '+
+    (m.encrypted?'🔒 مشفّر':'غير مشفّر')+'<br>'+fmtDate(m.created)+'</div>'+
+    '<div class="actions">'+
+    '<button class="btn primary" data-act="share">🔗 مشاركة</button>'+
+    '<button class="btn" data-act="download">⬇️ تنزيل</button>'+
+    '<button class="btn ghost" data-act="preview">👁️ معاينة</button>'+
+    '<button class="btn danger" data-act="delete">🗑️</button>'+
+    '</div></article>').join('');
+}
+$('files').addEventListener('click',(e)=>{
+  const btn=e.target.closest('[data-act]');if(!btn)return;
+  const m=files.find(f=>f.id===btn.closest('.file').dataset.id);if(!m)return;
+  ({share:doShare,download:doDownload,preview:doPreview,delete:doDelete})[btn.dataset.act](m);
+});
+$('search').addEventListener('input',render);
+$('sort').addEventListener('change',render);
+$('btnSync').addEventListener('click',()=>syncFromChannel(false));
+
+async function handleFiles(list){
+  for(const f of list){try{await uploadFile(f);}catch(e){toast('❌ '+f.name+': '+e.message);}}
+}
+$('fileInput').addEventListener('change',(e)=>{handleFiles([...e.target.files]);e.target.value='';});
+const drop=$('drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,(e)=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,(e)=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',(e)=>handleFiles([...e.dataTransfer.files]));
+
+/* ---------- Setup / settings ---------- */
+function showApp(){
+  $('setupCard').hidden=true;$('app').hidden=false;
+  const pill=$('connState');
+  pill.textContent='🟢 متصل — '+(config.botName||'Botwow');
+  pill.classList.add('ok');
+  render();
+}
+$('btnHow').addEventListener('click',()=>{$('howBox').hidden=!$('howBox').hidden;});
+$('setupForm').addEventListener('submit',async(e)=>{
+  e.preventDefault();
+  const msg=$('setupMsg');msg.className='msg center';
+  const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;
+  try{
+    const{target}=await connect($('inBotName').value.trim(),$('inToken').value.trim(),msg);
+    msg.className='msg ok center';
+    msg.textContent='✅ تمام! قناة التخزين #'+target.name+' جاهزة في '+target.guildName;
+    showApp();
+    syncFromChannel(true);
+  }catch(err){
+    msg.className='msg err center';
+    msg.textContent='❌ ما ضبط الاتصال: '+err.message+' — تأكد من التوكن وإن البوت مضاف لسيرفرك.';
+  }finally{btn.disabled=false;}
+});
+$('btnSettings').addEventListener('click',()=>{
+  $('setEncrypt').checked=!!settings.encrypt;
+  $('setChunk').value=settings.chunkMB;
+  $('setParallel').value=settings.parallel;
+  $('setWorker').value=settings.worker||'';
+  $('connInfo').textContent=config
+    ?'🤖 '+(config.botName||'Botwow')+(config.channelName?' • قناة التخزين #'+config.channelName:'')
+    :'غير متصل';
+  $('settingsDlg').showModal();
+});
+$('settingsForm').addEventListener('submit',()=>{
+  settings={encrypt:$('setEncrypt').checked,
+    chunkMB:Math.min(9,Math.max(1,parseFloat($('setChunk').value)||7.5)),
+    parallel:Math.min(6,Math.max(1,parseInt($('setParallel').value,10)||3)),
+    worker:$('setWorker').value.trim()};
+  save(LS.settings,settings);
+  toast('✅ انحفظت الإعدادات');
+});
+$('btnChangeChannel').addEventListener('click',async()=>{
+  if(!config)return;
+  $('settingsDlg').close();toast('جارٍ جلب قنواتك…');
+  try{
+    const target=await pickChannel((await listTextChannels()).channels);
+    if(!target)return;
+    config.channelId=target.channelId;config.guildId=target.guildId;config.channelName=target.name;
+    save(LS.cfg,config);
+    toast('✅ قناة التخزين صارت #'+target.name);
+    syncFromChannel(false);
+  }catch(e){toast('❌ '+e.message);}
+});
+$('btnDisconnect').addEventListener('click',()=>{
+  if(!confirm('قطع الاتصال ومسح التوكن والفهرس من هذا المتصفح؟ ملفاتك في Discord ما تنحذف.'))return;
+  localStorage.removeItem(LS.cfg);localStorage.removeItem(LS.files);
+  location.reload();
+});
+$('btnExport').addEventListener('click',()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(files,null,2)],{type:'application/json'}));
+  a.download='discord-cloud-index.json';a.click();
+});
+$('importInput').addEventListener('change',async(e)=>{
+  try{
+    const imported=JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(imported))throw new Error('صيغة غير صحيحة');
+    imported.forEach(m=>{if(!files.some(f=>f.id===m.id))files.push(m);});
+    save(LS.files,files);render();
+    toast('✅ استوردنا الفهرس — '+files.length+' ملف');
+  }catch(err){toast('❌ الاستيراد فشل: '+err.message);}
+  e.target.value='';
+});
+$('btnCopyShare').addEventListener('click',async()=>{
+  await navigator.clipboard.writeText($('shareLink').value);
+  toast('📋 انسخ الرابط — ارسله لأصدقائك');
+});
+$('btnCloseShare').addEventListener('click',()=>$('shareDlg').close());
+$('btnClosePreview').addEventListener('click',()=>$('previewDlg').close());
+$('btnPreviewShare').addEventListener('click',()=>{if(previewFile)doShare(previewFile);});
+$('btnPreviewDownload').addEventListener('click',()=>{if(previewFile)doDownload(previewFile);});
+
+/* ---------- Boot ---------- */
+if(config&&config.token&&config.channelId){
+  $('inToken').value=config.token;
+  $('inBotName').value=config.botName||'Botwow';
+  showApp();
+  api('/users/@me').catch(()=>{
+    $('connState').textContent='🟠 التوكن المحفوظ ما اشتغل — راجع الإعدادات';
+  });
+  syncFromChannel(true);
+}
+render();
+
+</script>
 </body>
 </html>
