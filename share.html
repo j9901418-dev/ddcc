@@ -134,14 +134,14 @@ const extOf=(name)=>{const m=String(name).toLowerCase().match(/\.([a-z0-9]+)$/);
 function kindOf(file){
   const t=file.type||'',e=extOf(file.name);
   if(t.startsWith('image/')||['png','jpg','jpeg','gif','webp','bmp','svg','avif','ico'].includes(e))return'image';
-  if(t.startsWith('video/')||['mp4','webm','mov','m4v','ogv'].includes(e))return'video';
-  if(t.startsWith('audio/')||['mp3','wav','ogg','m4a','flac','aac'].includes(e))return'audio';
+  if(t.startsWith('video/')||['mp4','webm','mov','m4v','ogv','mkv','avi'].includes(e))return'video';
+  if(t.startsWith('audio/')||['mp3','wav','ogg','m4a','flac','aac','opus'].includes(e))return'audio';
   if(t==='application/pdf'||e==='pdf')return'pdf';
   if(['docx','xlsx','pptx','odt','ods','odp'].includes(e))return'office';
   if(['zip','jar','apk','epub'].includes(e))return'zip';
   if(e==='csv'||e==='tsv')return'csv';
   if(e==='json')return'json';
-  if(t.startsWith('text/')||['txt','log','md','xml','html','css','js','ts','py','java','c','cpp','cs','php','rb','go','rs','sh','bat','ps1','yml','yaml','toml','ini','sql','srt'].includes(e))return'text';
+  if(t.startsWith('text/')||['txt','log','md','xml','html','htm','css','js','mjs','cjs','jsx','ts','tsx','py','java','c','cpp','cs','php','rb','go','rs','sh','bat','ps1','yml','yaml','toml','ini','sql','srt'].includes(e))return'text';
   return'binary';
 }
 function iconFor(file){return{image:'🖼️',video:'🎬',audio:'🎵',pdf:'📕',office:'📄',zip:'🗜️',csv:'📊',json:'🧾',text:'📄',binary:'📦'}[kindOf(file)];}
@@ -153,7 +153,7 @@ function parseZip(buffer){
   const count=v.getUint16(eocd+10,true);let off=v.getUint32(eocd+16,true);
   const entries=[],dec=new TextDecoder();
   for(let n=0;n<count;n++){
-    if(v.getUint32(off,true)!==0x02014b50)break;
+    if(off+46>len||v.getUint32(off,true)!==0x02014b50)break;
     const nameLen=v.getUint16(off+28,true),extraLen=v.getUint16(off+30,true),commentLen=v.getUint16(off+32,true);
     entries.push({name:dec.decode(new Uint8Array(buffer,off+46,nameLen)),
       method:v.getUint16(off+10,true),compSize:v.getUint32(off+20,true),
@@ -194,7 +194,11 @@ async function officePreview(buffer,ext){
       for(const c of rm[1].matchAll(/<c([^>]*)>([\s\S]*?)<\/c>/g)){
         const type=(c[1].match(/\st="(\w+)"/)||[])[1];
         const val=(c[2].match(/<v>([^<]*)<\/v>/)||[])[1]||xmlText(c[2]);
-        cells.push(type==='s'?(shared[+val]||''):decodeEnt(val));
+        const ref=(c[1].match(/\sr="([A-Z]+)\d+"/)||[])[1];
+        let col=cells.length;
+        if(ref){col=0;for(const ch of ref)col=col*26+(ch.charCodeAt(0)-64);col--;}
+        while(cells.length<col)cells.push('');
+        cells[col]=type==='s'?(shared[+val]||''):decodeEnt(val);
       }
       rows.push(cells);if(rows.length>=60)break;
     }
@@ -204,15 +208,16 @@ async function officePreview(buffer,ext){
 }
 function tableHtml(rows){
   if(!rows.length)return'<p class="muted">ما فيه بيانات للعرض.</p>';
-  const head=rows[0];
-  return'<div class="table-wrap"><table class="preview-table"><thead><tr>'+head.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
-    rows.slice(1).map(r=>'<tr>'+head.map((_,i)=>'<td>'+esc(r[i]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const head=rows[0],width=Math.max(...rows.map(r=>r.length));
+  const cols=Array.from({length:width},(_,i)=>head[i]??'');
+  return'<div class="table-wrap"><table class="preview-table"><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.slice(1).map(r=>'<tr>'+cols.map((_,i)=>'<td>'+esc(r[i]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
 function parseCsv(text,delim){
   const rows=[];let row=[],cell='',quoted=false;
   for(let i=0;i<text.length&&rows.length<101;i++){const ch=text[i];
     if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}
-    else if(ch==='"')quoted=true;
+    else if(ch==='"'&&cell==='')quoted=true;
     else if(ch===delim){row.push(cell);cell='';}
     else if(ch==='\n'){row.push(cell.replace(/\r$/,''));rows.push(row);row=[];cell='';}
     else cell+=ch;}
@@ -221,6 +226,8 @@ function parseCsv(text,delim){
 }
 async function renderPreview(container,file,blob){
   const kind=kindOf(file),url=URL.createObjectURL(blob);
+  if(container._previewUrl)URL.revokeObjectURL(container._previewUrl);
+  container._previewUrl=url;
   container.innerHTML='';
   const wrap=document.createElement('div');container.appendChild(wrap);
   try{
@@ -271,7 +278,7 @@ async function renderPreview(container,file,blob){
    No account, no install. The decryption key is in the URL fragment (#...),
    which browsers never send to any server. */
 'use strict';
-let payload=null,cachedBlob=null;
+let payload=null,cachedBlob=null,building=null;
 function setMsg(text,cls){const m=$('shareMsg');m.textContent=text||'';m.className='msg '+(cls||'');}
 async function chunkUrls(){
   if(payload.urls)return payload.urls;
@@ -291,12 +298,17 @@ async function fetchChunk(url){
     return await res.arrayBuffer();
   }catch(e){
     const alt=url.replace('cdn.discordapp.com','media.discordapp.net');
-    if(alt!==url){const res=await fetch(alt);if(res.ok)return await res.arrayBuffer();}
+    if(alt!==url){const res=await fetch(alt,{signal:AbortSignal.timeout(60000)});if(res.ok)return await res.arrayBuffer();}
     throw e;
   }
 }
-async function buildBlob(){
-  if(cachedBlob)return cachedBlob;
+function buildBlob(){
+  if(cachedBlob)return Promise.resolve(cachedBlob);
+  if(building)return building; // double-click / preview+download share one fetch
+  building=buildBlobInner().finally(()=>{building=null;});
+  return building;
+}
+async function buildBlobInner(){
   const urls=await chunkUrls();
   $('shareProgress').hidden=false;
   const parts=[];
@@ -307,7 +319,10 @@ async function buildBlob(){
     $('shareBar').style.width=Math.round((i+1)/urls.length*100)+'%';
     setMsg('جارٍ جلب الملف… جزء '+(i+1)+' من '+urls.length);
   }
-  cachedBlob=new Blob(parts,{type:payload.type});
+  let blob=new Blob(parts,{type:payload.type});
+  if(blob.size<payload.size)throw new Error('الملف ناقص: وصل '+fmtBytes(blob.size)+' من '+fmtBytes(payload.size));
+  if(blob.size>payload.size)blob=blob.slice(0,payload.size,payload.type);
+  cachedBlob=blob;
   setMsg('✅ الملف جاهز','ok');
   return cachedBlob;
 }
@@ -330,6 +345,12 @@ $('btnPreview').addEventListener('click',async()=>{
 });
 try{
   payload=b64Json(new URLSearchParams(location.hash.slice(1)).get('d'));
+  if(!payload||typeof payload.name!=='string'||!payload.name||
+     typeof payload.size!=='number'||!(payload.size>=0)||
+     (payload.encrypted&&(!payload.key||!payload.salt))||
+     (!(Array.isArray(payload.urls)&&payload.urls.length)&&
+      !(payload.worker&&payload.channel&&Array.isArray(payload.messages)&&payload.messages.length)))
+    throw new Error('bad payload');
   $('shareIcon').textContent=iconFor(payload);
   $('shareName').textContent=payload.name;
   let meta=fmtBytes(payload.size)+(payload.encrypted?' • 🔒 مشفّر':'');

@@ -236,14 +236,14 @@ const extOf=(name)=>{const m=String(name).toLowerCase().match(/\.([a-z0-9]+)$/);
 function kindOf(file){
   const t=file.type||'',e=extOf(file.name);
   if(t.startsWith('image/')||['png','jpg','jpeg','gif','webp','bmp','svg','avif','ico'].includes(e))return'image';
-  if(t.startsWith('video/')||['mp4','webm','mov','m4v','ogv'].includes(e))return'video';
-  if(t.startsWith('audio/')||['mp3','wav','ogg','m4a','flac','aac'].includes(e))return'audio';
+  if(t.startsWith('video/')||['mp4','webm','mov','m4v','ogv','mkv','avi'].includes(e))return'video';
+  if(t.startsWith('audio/')||['mp3','wav','ogg','m4a','flac','aac','opus'].includes(e))return'audio';
   if(t==='application/pdf'||e==='pdf')return'pdf';
   if(['docx','xlsx','pptx','odt','ods','odp'].includes(e))return'office';
   if(['zip','jar','apk','epub'].includes(e))return'zip';
   if(e==='csv'||e==='tsv')return'csv';
   if(e==='json')return'json';
-  if(t.startsWith('text/')||['txt','log','md','xml','html','css','js','ts','py','java','c','cpp','cs','php','rb','go','rs','sh','bat','ps1','yml','yaml','toml','ini','sql','srt'].includes(e))return'text';
+  if(t.startsWith('text/')||['txt','log','md','xml','html','htm','css','js','mjs','cjs','jsx','ts','tsx','py','java','c','cpp','cs','php','rb','go','rs','sh','bat','ps1','yml','yaml','toml','ini','sql','srt'].includes(e))return'text';
   return'binary';
 }
 function iconFor(file){return{image:'🖼️',video:'🎬',audio:'🎵',pdf:'📕',office:'📄',zip:'🗜️',csv:'📊',json:'🧾',text:'📄',binary:'📦'}[kindOf(file)];}
@@ -255,7 +255,7 @@ function parseZip(buffer){
   const count=v.getUint16(eocd+10,true);let off=v.getUint32(eocd+16,true);
   const entries=[],dec=new TextDecoder();
   for(let n=0;n<count;n++){
-    if(v.getUint32(off,true)!==0x02014b50)break;
+    if(off+46>len||v.getUint32(off,true)!==0x02014b50)break;
     const nameLen=v.getUint16(off+28,true),extraLen=v.getUint16(off+30,true),commentLen=v.getUint16(off+32,true);
     entries.push({name:dec.decode(new Uint8Array(buffer,off+46,nameLen)),
       method:v.getUint16(off+10,true),compSize:v.getUint32(off+20,true),
@@ -296,7 +296,11 @@ async function officePreview(buffer,ext){
       for(const c of rm[1].matchAll(/<c([^>]*)>([\s\S]*?)<\/c>/g)){
         const type=(c[1].match(/\st="(\w+)"/)||[])[1];
         const val=(c[2].match(/<v>([^<]*)<\/v>/)||[])[1]||xmlText(c[2]);
-        cells.push(type==='s'?(shared[+val]||''):decodeEnt(val));
+        const ref=(c[1].match(/\sr="([A-Z]+)\d+"/)||[])[1];
+        let col=cells.length;
+        if(ref){col=0;for(const ch of ref)col=col*26+(ch.charCodeAt(0)-64);col--;}
+        while(cells.length<col)cells.push('');
+        cells[col]=type==='s'?(shared[+val]||''):decodeEnt(val);
       }
       rows.push(cells);if(rows.length>=60)break;
     }
@@ -306,15 +310,16 @@ async function officePreview(buffer,ext){
 }
 function tableHtml(rows){
   if(!rows.length)return'<p class="muted">ما فيه بيانات للعرض.</p>';
-  const head=rows[0];
-  return'<div class="table-wrap"><table class="preview-table"><thead><tr>'+head.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
-    rows.slice(1).map(r=>'<tr>'+head.map((_,i)=>'<td>'+esc(r[i]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const head=rows[0],width=Math.max(...rows.map(r=>r.length));
+  const cols=Array.from({length:width},(_,i)=>head[i]??'');
+  return'<div class="table-wrap"><table class="preview-table"><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.slice(1).map(r=>'<tr>'+cols.map((_,i)=>'<td>'+esc(r[i]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
 function parseCsv(text,delim){
   const rows=[];let row=[],cell='',quoted=false;
   for(let i=0;i<text.length&&rows.length<101;i++){const ch=text[i];
     if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}
-    else if(ch==='"')quoted=true;
+    else if(ch==='"'&&cell==='')quoted=true;
     else if(ch===delim){row.push(cell);cell='';}
     else if(ch==='\n'){row.push(cell.replace(/\r$/,''));rows.push(row);row=[];cell='';}
     else cell+=ch;}
@@ -323,6 +328,8 @@ function parseCsv(text,delim){
 }
 async function renderPreview(container,file,blob){
   const kind=kindOf(file),url=URL.createObjectURL(blob);
+  if(container._previewUrl)URL.revokeObjectURL(container._previewUrl);
+  container._previewUrl=url;
   container.innerHTML='';
   const wrap=document.createElement('div');container.appendChild(wrap);
   try{
@@ -380,8 +387,23 @@ const LS={cfg:'dcw.config',files:'dcw.files',settings:'dcw.settings'};
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}};
 const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 let config=load(LS.cfg,null);
-let settings=load(LS.settings,{encrypt:true,chunkMB:7.5,parallel:3,worker:''});
-let files=load(LS.files,[]);
+function validManifest(f){
+  if(!f||typeof f.id!=='string'||!f.id||typeof f.name!=='string'||!f.name)return null;
+  if(typeof f.size!=='number'||!(f.size>=0)||!Array.isArray(f.chunks))return null;
+  if(!f.chunks.every(c=>c&&typeof c.m==='string'&&typeof c.u==='string'))return null;
+  if(f.encrypted&&(!f.key||!f.salt))return null;
+  f.created=+f.created||0;f.type=f.type||'application/octet-stream';
+  return f;
+}
+function sanitizeSettings(v){
+  v=v&&typeof v==='object'?v:{};
+  return{encrypt:v.encrypt!==false,
+    chunkMB:Math.min(9,Math.max(1,parseFloat(v.chunkMB)||7.5)),
+    parallel:Math.min(6,Math.max(1,parseInt(v.parallel,10)||3)),
+    worker:typeof v.worker==='string'?v.worker.trim().replace(/\/+$/,''):''};
+}
+let settings=sanitizeSettings(load(LS.settings,null));
+let files=(Array.isArray(load(LS.files,[]))?load(LS.files,[]):[]).map(validManifest).filter(Boolean);
 let sessionPassword='';
 let previewFile=null;
 
@@ -395,7 +417,7 @@ async function api(path,opts){
     try{
       res=await fetch(API+path,{method:opts.method||'GET',
         headers:Object.assign({Authorization:'Bot '+config.token},opts.headers||{}),
-        body:opts.body,signal:AbortSignal.timeout(20000)});
+        body:opts.body,signal:AbortSignal.timeout(opts.timeout||20000)});
     }catch(e){
       throw new Error(e.name==='TimeoutError'
         ? 'Discord ما رد خلال ٢٠ ثانية — تأكد من النت وجرّب مرة ثانية'
@@ -403,13 +425,14 @@ async function api(path,opts){
     }
     if(res.status===429){
       const j=await res.json().catch(()=>({}));
-      await sleep(((j.retry_after||2)+0.3)*1000);continue;
+      await sleep((Math.min(+j.retry_after||2,15)+0.3)*1000);continue;
     }
     if(!res.ok){
       const j=await res.json().catch(()=>({}));
       throw new Error('Discord '+res.status+(j.message?': '+j.message:''));
     }
-    return res.status===204?null:res.json();
+    if(res.status===204)return null;
+    try{return await res.json();}catch(e){throw new Error('Discord رجّع رد غير مفهوم ('+res.status+')');}
   }
   throw new Error('Discord rate limit — جرّب بعد شوي');
 }
@@ -418,7 +441,7 @@ async function uploadAttachment(filename,blob,content){
   const form=new FormData();
   form.append('payload_json',JSON.stringify({content,attachments:[{id:0,filename}]}));
   form.append('files[0]',blob,filename);
-  const msg=await api('/channels/'+config.channelId+'/messages',{method:'POST',body:form});
+  const msg=await api('/channels/'+config.channelId+'/messages',{method:'POST',body:form,timeout:120000});
   const att=msg.attachments&&msg.attachments[0];
   if(!att)throw new Error('Discord ما رجّع المرفق');
   return{messageId:msg.id,attachmentId:att.id,url:canonical(att.url),size:att.size};
@@ -428,10 +451,12 @@ async function refreshUrls(chunks){
   const urls=chunks.map(c=>c.u),out=[];
   for(let i=0;i<urls.length;i+=50){
     const batch=urls.slice(i,i+50);
-    const j=await api('/attachments/refresh-urls',{method:'POST',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({attachment_urls:batch})});
-    const map={};(j.refreshed_urls||[]).forEach(r=>{map[canonical(r.original)]=r.refreshed;});
-    batch.forEach(u=>out.push(map[canonical(u)]||u));
+    try{
+      const j=await api('/attachments/refresh-urls',{method:'POST',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({attachment_urls:batch})});
+      const map={};(j.refreshed_urls||[]).forEach(r=>{map[canonical(r.original)]=r.refreshed;});
+      batch.forEach(u=>out.push(map[canonical(u)]||u));
+    }catch(e){batch.forEach(u=>out.push(u));} // stored signed urls may still work
   }
   return out;
 }
@@ -443,7 +468,7 @@ async function fetchChunk(url){
     return await res.arrayBuffer();
   }catch(e){
     const alt=url.replace('cdn.discordapp.com','media.discordapp.net');
-    if(alt!==url){const res=await fetch(alt);if(res.ok)return await res.arrayBuffer();}
+    if(alt!==url){const res=await fetch(alt,{signal:AbortSignal.timeout(60000)});if(res.ok)return await res.arrayBuffer();}
     throw new Error('تعذّر جلب جزء من Discord ('+e.message+'). إذا رفعت الملف من عنوان موقع مختلف، افتح نفس العنوان اللي رفعت منه.');
   }
 }
@@ -463,8 +488,12 @@ async function listTextChannels(){
 async function resolveChannel(){
   const{guilds,channels,errors}=await listTextChannels();
   config._diag={guilds:guilds.map(g=>g.name),channelCount:channels.length,errors};
-  const existing=channels.find(c=>c.name===STORAGE_CHANNEL);
-  if(existing)return existing;
+  const existingChannels=channels.filter(c=>c.name===STORAGE_CHANNEL);
+  for(const existing of existingChannels){
+    try{await api('/channels/'+existing.channelId+'/messages?limit=1');return existing;}
+    catch(e){config._diag.errors.push('قناة #'+existing.name+' في '+existing.guildName+' ما يقدر البوت يقراها: '+e.message);}
+  }
+  if(existingChannels.length)return null; // never create a duplicate that splits storage; picker + diag instead
   for(const g of guilds){
     try{
       const created=await api('/guilds/'+g.id+'/channels',{method:'POST',
@@ -492,13 +521,21 @@ function pickChannel(channels){
         ?'البوت في سيرفرك بس ما يقدر يشوف أي قناة نصية — أعطه صلاحية View Channel وManage Channels في إعدادات السيرفر ← Roles، أو تأكد إن التوكن لنفس البوت المضاف.'
         :'البوت مو مضاف لأي سيرفر بعد. أضفه من رابط OAuth2 ثم جرّب مرة ثانية.')+'</p>');
     const dlg=$('channelDlg');
-    const done=(v)=>{dlg.close();resolve(v);};
+    let settled=false;
+    const done=(v)=>{if(settled)return;settled=true;try{dlg.close();}catch(e){}resolve(v);};
+    dlg.oncancel=()=>done(null);
     list.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>done(channels[+b.dataset.i]));
     $('btnCloseChannel').onclick=()=>done(null);
+    dlg.oncancel=()=>resolve(null);
     dlg.showModal();
   });
 }
 async function connect(botName,token,msgEl){
+  const prev=config;
+  try{return await connectInner(botName,token,msgEl);}
+  catch(e){config=prev;throw e;}
+}
+async function connectInner(botName,token,msgEl){
   config={token,channelId:'',botName:botName||'Botwow'};
   msgEl.textContent='١/٣ فحص التوكن مع Discord…';
   const me=await api('/users/@me');config.botId=me.id;
@@ -514,7 +551,7 @@ async function connect(botName,token,msgEl){
   msgEl.textContent='٣/٣ تجهيز ملفاتك…';
   config.channelId=target.channelId;config.guildId=target.guildId;
   config.channelName=target.name;config.botUsername=me.username;
-  save(LS.cfg,config);
+  save(LS.cfg,Object.assign({},config,{_diag:undefined}));
   return{me,target};
 }
 
@@ -529,27 +566,32 @@ async function syncFromChannel(silent){
       if(!msgs.length)break;
       before=msgs[msgs.length-1].id;
       msgs.forEach(msg=>(msg.attachments||[]).forEach(att=>{
-        if(att.filename.endsWith('.dfc.json'))manifests.push({u:canonical(att.url),messageId:msg.id});
+        if(att.filename&&att.filename.endsWith('.dfc.json'))manifests.push({u:canonical(att.url),messageId:msg.id});
       }));
       if(msgs.length<100)break;
     }
     if(!manifests.length){if(!silent)toast('ما لقيت ملفات سابقة في القناة');return;}
     const urls=await refreshUrls(manifests);
-    let locked=0;
+    let locked=0;const seen=new Set(); // manifests are newest-first: first per id wins
     for(let i=0;i<urls.length;i++){
       try{
-        const res=await fetch(urls[i]);
+        const res=await fetch(urls[i],{signal:AbortSignal.timeout(30000)});
         if(!res.ok)continue;
         let payload=await res.json();
         if(payload.enc){
           if(!sessionPassword){
+            if(silent){locked++;continue;} // don't pop a prompt unasked on boot
             const pw=prompt('فهرس بعض الملفات محمي بكلمة مرور. اكتبها لفكّه:');
             if(!pw){locked++;continue;}
             sessionPassword=pw;
           }
-          payload=await unsealJson(payload,sessionPassword);
+          try{payload=await unsealJson(payload,sessionPassword);}
+          catch(e){sessionPassword='';locked++;continue;}
         }
+        if(seen.has(payload.id))continue;
+        seen.add(payload.id);
         payload.manifestMessageId=manifests[i].messageId;
+        if(!validManifest(payload)){locked++;continue;}
         const idx=files.findIndex(f=>f.id===payload.id);
         if(idx>=0)files[idx]=payload;else files.push(payload);
       }catch(e){locked++;}
@@ -557,6 +599,7 @@ async function syncFromChannel(silent){
     files.sort((a,b)=>b.created-a.created);
     save(LS.files,files);render();
     if(!silent)toast('✅ مزامنة تمام — '+files.length+' ملف'+(locked?' ('+locked+' ما انفك)':''));
+    else if(locked)toast('🔒 فيه '+locked+' ملف محمي — اضغط مزامنة واكتب كلمة المرور');
   }catch(e){if(!silent)toast('❌ المزامنة فشلت: '+e.message);}
 }
 
@@ -579,8 +622,9 @@ async function uploadFile(file){
       try{
         let data=await file.slice(i*chunkSize,(i+1)*chunkSize).arrayBuffer();
         if(encrypted)data=await encryptChunk(key,salt,i,data);
+        else if(data.byteLength===0)data=new Uint8Array([0]); // Discord may reject 0-byte attachments; trimmed on download
         chunks[i]=await uploadAttachment('part-'+String(i+1).padStart(4,'0')+'.bin',
-          new Blob([data]),'🧩 '+file.name+' — جزء '+(i+1)+'/'+total);
+          new Blob([data]),'🧩 '+file.name.slice(0,200)+' — جزء '+(i+1)+'/'+total);
         done++;const p=Math.round(done/total*100);
         bar.style.width=p+'%';pct.textContent=p+'%';
         note.textContent='جزء '+done+' من '+total+' • '+fmtBytes(file.size);
@@ -595,7 +639,7 @@ async function uploadFile(file){
   note.textContent='حفظ فهرس الملف في القناة…';
   try{
     const saved=await uploadAttachment(id+'.dfc.json',
-      new Blob([JSON.stringify(manifest)],{type:'application/json'}),'📦 فهرس: '+file.name);
+      new Blob([JSON.stringify(manifest)],{type:'application/json'}),'📦 فهرس: '+file.name.slice(0,200));
     manifest.manifestMessageId=saved.messageId;
   }catch(e){note.textContent='⚠️ انرفع الملف، بس ما انحفظ فهرسه: '+e.message;}
   files.unshift(manifest);save(LS.files,files);render();
@@ -615,7 +659,9 @@ async function downloadBlob(manifest,onProgress){
     parts.push(data);
     if(onProgress)onProgress(i+1,urls.length);
   }
-  return new Blob(parts,{type:manifest.type});
+  const blob=new Blob(parts,{type:manifest.type});
+  if(blob.size<manifest.size)throw new Error('الملف ناقص: وصل '+fmtBytes(blob.size)+' من '+fmtBytes(manifest.size));
+  return blob.size>manifest.size?blob.slice(0,manifest.size,manifest.type):blob;
 }
 async function doDownload(m){
   toast('⬇️ جارٍ تجهيز '+m.name+'…');
@@ -647,7 +693,7 @@ async function doShare(m){
     let payload,info;
     if(settings.worker){
       payload={v:1,name:m.name,size:m.size,type:m.type,encrypted:m.encrypted,key:m.key,salt:m.salt,
-        worker:settings.worker.replace(/\/$/,''),channel:m.channelId||config.channelId,
+        worker:settings.worker.replace(/\/+$/,''),channel:m.channelId||config.channelId,
         messages:m.chunks.map(c=>c.m)};
       info='رابط عام دائم عبر Share Worker — أي صديق معه الرابط يقدر ينزّل ويعاين بدون حساب.';
     }else{
@@ -725,7 +771,7 @@ drop.addEventListener('drop',(e)=>handleFiles([...e.dataTransfer.files]));
 function showApp(){
   $('setupCard').hidden=true;$('app').hidden=false;
   const pill=$('connState');
-  pill.textContent='🟢 متصل — '+(config.botName||'Botwow');
+  pill.textContent='🟢 متصل — '+(config.botUsername||config.botName||'Botwow');
   pill.classList.add('ok');
   render();
 }
@@ -756,10 +802,8 @@ $('btnSettings').addEventListener('click',()=>{
   $('settingsDlg').showModal();
 });
 $('settingsForm').addEventListener('submit',()=>{
-  settings={encrypt:$('setEncrypt').checked,
-    chunkMB:Math.min(9,Math.max(1,parseFloat($('setChunk').value)||7.5)),
-    parallel:Math.min(6,Math.max(1,parseInt($('setParallel').value,10)||3)),
-    worker:$('setWorker').value.trim()};
+  settings=sanitizeSettings({encrypt:$('setEncrypt').checked,
+    chunkMB:$('setChunk').value,parallel:$('setParallel').value,worker:$('setWorker').value});
   save(LS.settings,settings);
   toast('✅ انحفظت الإعدادات');
 });
@@ -767,7 +811,9 @@ $('btnChangeChannel').addEventListener('click',async()=>{
   if(!config)return;
   $('settingsDlg').close();toast('جارٍ جلب قنواتك…');
   try{
-    const target=await pickChannel((await listTextChannels()).channels);
+    const found=await listTextChannels();
+    config._diag={guilds:found.guilds.map(g=>g.name),channelCount:found.channels.length,errors:found.errors};
+    const target=await pickChannel(found.channels);
     if(!target)return;
     config.channelId=target.channelId;config.guildId=target.guildId;config.channelName=target.name;
     save(LS.cfg,config);
@@ -789,15 +835,16 @@ $('importInput').addEventListener('change',async(e)=>{
   try{
     const imported=JSON.parse(await e.target.files[0].text());
     if(!Array.isArray(imported))throw new Error('صيغة غير صحيحة');
-    imported.forEach(m=>{if(!files.some(f=>f.id===m.id))files.push(m);});
+    imported.map(validManifest).filter(Boolean).forEach(m=>{if(!files.some(f=>f.id===m.id))files.push(m);});
     save(LS.files,files);render();
     toast('✅ استوردنا الفهرس — '+files.length+' ملف');
   }catch(err){toast('❌ الاستيراد فشل: '+err.message);}
   e.target.value='';
 });
 $('btnCopyShare').addEventListener('click',async()=>{
-  await navigator.clipboard.writeText($('shareLink').value);
-  toast('📋 انسخ الرابط — ارسله لأصدقائك');
+  try{await navigator.clipboard.writeText($('shareLink').value);
+    toast('📋 انسخ الرابط — ارسله لأصدقائك');}
+  catch(e){$('shareLink').select();toast('📋 حدّدنا الرابط — انسخه يدويًا');}
 });
 $('btnCloseShare').addEventListener('click',()=>$('shareDlg').close());
 $('btnClosePreview').addEventListener('click',()=>$('previewDlg').close());
@@ -809,8 +856,11 @@ if(config&&config.token&&config.channelId){
   $('inToken').value=config.token;
   $('inBotName').value=config.botName||'Botwow';
   showApp();
-  api('/users/@me').catch(()=>{
-    $('connState').textContent='🟠 التوكن المحفوظ ما اشتغل — راجع الإعدادات';
+  api('/users/@me').catch((e)=>{
+    $('connState').textContent='🟠 التوكن المحفوظ ما اشتغل — سجّل من جديد';
+    if(/Discord 40[13]/.test(e.message)){$('setupCard').hidden=false;$('app').hidden=true;
+      $('setupMsg').className='msg err center';
+      $('setupMsg').textContent='❌ التوكن المحفوظ مرفوض من Discord — الصق توكن جديد واضغط اتصال. ملفاتك في القناة ما انحذفت.';}
   });
   syncFromChannel(true);
 }
