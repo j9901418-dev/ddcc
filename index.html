@@ -451,17 +451,18 @@ async function fetchChunk(url){
 /* ---------- Connect: bot name + token, channel found/created, never deleted ---------- */
 async function listTextChannels(){
   const guilds=await api('/users/@me/guilds');
-  const channels=[];
+  const channels=[],errors=[];
   for(const g of guilds){
     try{
       const list=await api('/guilds/'+g.id+'/channels');
       list.filter(c=>c.type===0).forEach(c=>channels.push({guildId:g.id,guildName:g.name,channelId:c.id,name:c.name}));
-    }catch(e){/* no access to this guild */}
+    }catch(e){errors.push(g.name+': '+e.message);}
   }
-  return{guilds,channels};
+  return{guilds,channels,errors};
 }
 async function resolveChannel(){
-  const{guilds,channels}=await listTextChannels();
+  const{guilds,channels,errors}=await listTextChannels();
+  config._diag={guilds:guilds.map(g=>g.name),channelCount:channels.length,errors};
   const existing=channels.find(c=>c.name===STORAGE_CHANNEL);
   if(existing)return existing;
   for(const g of guilds){
@@ -470,18 +471,26 @@ async function resolveChannel(){
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({name:STORAGE_CHANNEL,type:0,
           topic:'Discord Cloud Web storage — لا تحذف هذه القناة',
-          permission_overwrites:[{id:g.id,type:0,deny:'1024'}]})});
+          permission_overwrites:[{id:g.id,type:0,deny:'1024'},
+            {id:config.botId,type:1,allow:'109584'}]})});
       return{guildId:g.id,guildName:g.name,channelId:created.id,name:created.name};
-    }catch(e){/* try next guild */}
+    }catch(e){config._diag.errors.push('إنشاء قناة في '+g.name+': '+e.message);}
   }
   return null;
 }
 function pickChannel(channels){
   return new Promise((resolve)=>{
     const list=$('channelList');
-    list.innerHTML=channels.length
+    const d=config._diag||{guilds:[],channelCount:0,errors:[]};
+    const diag='<p class="muted small">🔍 التشخيص: البوت في '+d.guilds.length+' سيرفر'+
+      (d.guilds.length?' ('+esc(d.guilds.join('، '))+')':'')+
+      ' • القنوات النصية اللي يقدر يشوفها: '+d.channelCount+
+      (d.errors.length?'<br><span class="msg err">'+esc(d.errors.join(' | '))+'</span>':'')+'</p>';
+    list.innerHTML=diag+(channels.length
       ?channels.map((c,i)=>'<button class="btn ghost" data-i="'+i+'" type="button">#'+esc(c.name)+' <span class="muted">— '+esc(c.guildName)+'</span></button>').join('')
-      :'<p class="msg err">البوت مو مضاف لأي سيرفر بعد. أضفه من رابط OAuth2 ثم جرّب مرة ثانية.</p>';
+      :'<p class="msg err">'+(d.guilds.length
+        ?'البوت في سيرفرك بس ما يقدر يشوف أي قناة نصية — أعطه صلاحية View Channel وManage Channels في إعدادات السيرفر ← Roles، أو تأكد إن التوكن لنفس البوت المضاف.'
+        :'البوت مو مضاف لأي سيرفر بعد. أضفه من رابط OAuth2 ثم جرّب مرة ثانية.')+'</p>');
     const dlg=$('channelDlg');
     const done=(v)=>{dlg.close();resolve(v);};
     list.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>done(channels[+b.dataset.i]));
@@ -492,12 +501,14 @@ function pickChannel(channels){
 async function connect(botName,token,msgEl){
   config={token,channelId:'',botName:botName||'Botwow'};
   msgEl.textContent='١/٣ فحص التوكن مع Discord…';
-  const me=await api('/users/@me');
+  const me=await api('/users/@me');config.botId=me.id;
   msgEl.textContent='٢/٣ البوت '+me.username+' اشتغل — البحث عن قناة التخزين…';
   let target=await resolveChannel();
   if(!target){
     msgEl.textContent='ما قدرنا ننشئ قناة تلقائيًا — اختر قناة التخزين بنفسك:';
-    target=await pickChannel((await listTextChannels()).channels);
+    const found=await listTextChannels();
+    config._diag={guilds:found.guilds.map(g=>g.name),channelCount:found.channels.length,errors:found.errors};
+    target=await pickChannel(found.channels);
     if(!target)throw new Error('ما اخترت قناة تخزين');
   }
   msgEl.textContent='٣/٣ تجهيز ملفاتك…';
