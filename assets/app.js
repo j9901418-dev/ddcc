@@ -10,7 +10,7 @@
   const LS = { cfg: 'dcw.config', files: 'dcw.files', settings: 'dcw.settings' };
   const $ = (id) => document.getElementById(id);
 
-  let config = load(LS.cfg, null);            // {token, channelId}
+  let config = load(LS.cfg, null);            // {token, channelId, botName}
   let settings = load(LS.settings, { encrypt: true, chunkMB: 7.5, parallel: 3, worker: '' });
   let files = load(LS.files, []);             // manifests
   let sessionPassword = '';
@@ -25,12 +25,12 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
   /* ---------- Discord API ---------- */
-  async function api(path, opts) {
+  async function request(url, opts) {
     opts = opts || {};
     for (let attempt = 0; attempt < 6; attempt++) {
-      const res = await fetch(API + path, {
+      const res = await fetch(url, {
         method: opts.method || 'GET',
-        headers: Object.assign({ Authorization: 'Bot ' + config.token }, opts.headers || {}),
+        headers: opts.headers || {},
         body: opts.body
       });
       if (res.status === 429) {
@@ -46,13 +46,19 @@
     }
     throw new Error('Discord rate limit — جرّب بعد شوي');
   }
+
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ Authorization: 'Bot ' + config.token }, opts.headers || {});
+    return request(API + path, opts);
+  }
+
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function uploadAttachment(filename, blob, content) {
     const form = new FormData();
     form.append('payload_json', JSON.stringify({
-      content: content,
-      attachments: [{ id: 0, filename: filename }]
+      content: content, attachments: [{ id: 0, filename: filename }]
     }));
     form.append('files[0]', blob, filename);
     const msg = await api('/channels/' + config.channelId + '/messages', { method: 'POST', body: form });
@@ -62,7 +68,8 @@
   }
 
   /* Fresh signed URLs for stored chunks (they expire after ~24h). */
-  async function refreshUrls(urls) {
+  async function refreshUrls(chunks) {
+    const urls = chunks.map((c) => c.u);
     const out = [];
     for (let i = 0; i < urls.length; i += 50) {
       const batch = urls.slice(i, i + 50);
@@ -152,9 +159,7 @@
     // Store the manifest in the channel too, so any browser can sync the list.
     note.textContent = 'حفظ فهرس الملف في القناة…';
     try {
-      const payload = sessionPassword
-        ? await encryptJsonWithPassword(manifest, sessionPassword)
-        : manifest;
+      const payload = manifest;
       const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
       const saved = await uploadAttachment(id + '.dfc.json', blob, '📦 فهرس: ' + file.name);
       manifest.manifestMessageId = saved.messageId;
@@ -173,7 +178,7 @@
 
   /* ---------- Download / preview ---------- */
   async function downloadBlob(manifest, onProgress) {
-    const urls = await refreshUrls(manifest.chunks.map((c) => c.u));
+    const urls = await refreshUrls(manifest.chunks);
     const parts = [];
     for (let i = 0; i < urls.length; i++) {
       let data = await fetchChunk(urls[i]);
@@ -196,23 +201,19 @@
     } catch (e) { toast('❌ ' + e.message); }
   }
 
+  let previewManifest = null;
   async function doPreview(m) {
-    $('previewTitle').textContent = m.name;
-    $('previewBody').innerHTML = '<p class="muted">جارٍ التحميل وفك التشفير…</p>';
+    previewManifest = m;
+    $('previewTitle').textContent = iconFor(m) + ' ' + m.name;
+    $('previewBody').innerHTML = '<p class="muted">جارٍ التحميل وفك التشفير…</p>' +
+      '<div class="progress"><div id="previewBar"></div></div>';
     $('previewDlg').showModal();
     try {
-      const blob = await downloadBlob(m);
-      const url = URL.createObjectURL(blob);
-      const t = m.type || '';
-      let html;
-      if (t.startsWith('image/')) html = '<img alt="">';
-      else if (t.startsWith('video/')) html = '<video controls autoplay></video>';
-      else if (t.startsWith('audio/')) html = '<audio controls autoplay></audio>';
-      else if (t === 'application/pdf') html = '<iframe title="PDF"></iframe>';
-      else html = '<p class="muted">ما فيه معاينة لهالنوع — نزّله بزر التنزيل.</p>';
-      $('previewBody').innerHTML = html;
-      const el = $('previewBody').firstElementChild;
-      if (el && (el.tagName === 'IMG' || el.tagName === 'VIDEO' || el.tagName === 'AUDIO' || el.tagName === 'IFRAME')) el.src = url;
+      const blob = await downloadBlob(m, (done, total) => {
+        const bar = $('previewBar');
+        if (bar) bar.style.width = Math.round(done / total * 100) + '%';
+      });
+      await window.DCWPreview.render($('previewBody'), m, blob);
     } catch (e) {
       $('previewBody').innerHTML = '<p class="msg err"></p>';
       $('previewBody').firstElementChild.textContent = e.message;
@@ -234,7 +235,7 @@
         };
         info = 'رابط دائم عبر Share Worker — يشتغل طول ما الملف موجود في قناتك.';
       } else {
-        const urls = await refreshUrls(m.chunks.map((c) => c.u));
+        const urls = await refreshUrls(m.chunks);
         const exp = signedUrlExpiry(urls[0]);
         payload = {
           v: 1, name: m.name, size: m.size, type: m.type,
@@ -290,7 +291,7 @@
         if (msgs.length < 100) break;
       }
       if (!manifests.length) { if (!silent) toast('ما لقيت فهارس ملفات في القناة'); return; }
-      const urls = await refreshUrls(manifests.map((x) => x.url));
+      const urls = await refreshUrls(manifests.map((x) => ({ u: x.url })));
       let added = 0, locked = 0;
       for (let i = 0; i < urls.length; i++) {
         try {
@@ -344,8 +345,11 @@
 
     $('fileCount').textContent = files.length;
     const totalSize = files.reduce((s, f) => s + f.size, 0);
-    $('stats').textContent = files.length
-      ? files.length + ' ملف • مجموع الحجم ' + fmtBytes(totalSize) + ' • مخزّنة في قناة Discord الخاصة فيك'
+    $('stats').innerHTML = files.length
+      ? '<span class="pill">📁 ' + files.length + ' ملف</span>' +
+        '<span class="pill">💾 ' + fmtBytes(totalSize) + '</span>' +
+        '<span class="pill">🔒 مشفّرة AES-256</span>' +
+        '<span class="pill">☁️ في قناة Discord الخاصة فيك</span>'
       : '';
     $('empty').hidden = list.length > 0;
 
@@ -399,24 +403,93 @@
 
   $('btnHow').addEventListener('click', () => { $('howBox').hidden = !$('howBox').hidden; });
 
+  const STORAGE_CHANNEL = 'discord-cloud-web';
+
+  async function listTextChannels() {
+    const guilds = await api('/users/@me/guilds');
+    const out = [];
+    for (const g of guilds) {
+      try {
+        const channels = await api('/guilds/' + g.id + '/channels');
+        channels.filter((c) => c.type === 0).forEach((c) =>
+          out.push({ guildId: g.id, guildName: g.name, channelId: c.id, name: c.name }));
+      } catch (e) { /* bot cannot see this guild's channels */ }
+    }
+    return { guilds, channels: out };
+  }
+
+  /* Find the storage channel, or create a private one automatically. */
+  async function resolveChannel() {
+    const { guilds, channels } = await listTextChannels();
+    const existing = channels.find((c) => c.name === STORAGE_CHANNEL);
+    if (existing) return existing;
+    for (const g of guilds) {
+      try {
+        const created = await api('/guilds/' + g.id + '/channels', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: STORAGE_CHANNEL, type: 0,
+            topic: 'Discord Cloud Web storage — لا تحذف هذه القناة',
+            permission_overwrites: [{ id: g.id, type: 0, deny: '1024' }] // @everyone: no View
+          })
+        });
+        return { guildId: g.id, guildName: g.name, channelId: created.id, name: created.name };
+      } catch (e) { /* try next guild / fall back to picker */ }
+    }
+    return null;
+  }
+
+  function pickChannel(channels) {
+    return new Promise((resolve) => {
+      const list = $('channelList');
+      list.innerHTML = channels.length
+        ? channels.map((c, i) => '<button class="btn ghost" data-i="' + i + '" type="button">#' +
+            esc(c.name) + ' <span class="muted">— ' + esc(c.guildName) + '</span></button>').join('')
+        : '<p class="msg err">البوت مو مضاف لأي سيرفر بعد. أضفه من رابط OAuth2 ثم جرّب مرة ثانية.</p>';
+      const dlg = $('channelDlg');
+      const done = (value) => { dlg.close(); resolve(value); };
+      list.querySelectorAll('[data-i]').forEach((btn) =>
+        btn.addEventListener('click', () => done(channels[+btn.dataset.i])));
+      $('btnCloseChannel').onclick = () => done(null);
+      dlg.showModal();
+    });
+  }
+
+  async function connectWithToken(botName, token, msgEl) {
+    config = { token: token, channelId: '', botName: botName || '' };
+    const me = await api('/users/@me');
+    if (msgEl) msgEl.textContent = '✅ البوت ' + me.username + ' اشتغل — جارٍ تجهيز قناة التخزين…';
+    let target = await resolveChannel();
+    if (!target) {
+      const { channels } = await listTextChannels();
+      target = await pickChannel(channels);
+      if (!target) throw new Error('ما اخترت قناة تخزين');
+    }
+    config.channelId = target.channelId;
+    config.guildId = target.guildId;
+    config.channelName = target.name;
+    config.botUsername = me.username;
+    if (!config.botName) config.botName = me.username;
+    save(LS.cfg, config);
+    return { me, target };
+  }
+
   $('setupForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('setupMsg');
-    msg.className = 'msg'; msg.textContent = 'جارٍ الفحص مع Discord…';
-    config = { token: $('inToken').value.trim(), channelId: $('inChannel').value.trim() };
-    sessionPassword = $('inPassword').value;
+    msg.className = 'msg center'; msg.textContent = 'جارٍ الاتصال بـ Discord…';
     try {
-      const me = await api('/users/@me');
-      const ch = await api('/channels/' + config.channelId);
-      save(LS.cfg, config);
-      msg.className = 'msg ok';
-      msg.textContent = '✅ تمام، البوت ' + me.username + ' يوصل لقناة #' + (ch.name || config.channelId);
-      showApp(me.username);
+      const { me, target } = await connectWithToken(
+        $('inBotName').value.trim(), $('inToken').value.trim(), msg);
+      msg.className = 'msg ok center';
+      msg.textContent = '✅ تمام! قناة التخزين #' + target.name + ' جاهزة في ' + target.guildName;
+      showApp(config.botName || me.username);
       syncFromChannel(true);
     } catch (err) {
-      msg.className = 'msg err';
+      msg.className = 'msg err center';
       msg.textContent = '❌ ما ضبط الاتصال: ' + err.message +
-        ' — تأكد من التوكن، وإن البوت مضاف للسيرفر ويشوف القناة.';
+        ' — تأكد من التوكن، وإن البوت مضاف لسيرفرك الخاص.';
     }
   });
 
@@ -425,6 +498,10 @@
     $('setChunk').value = settings.chunkMB;
     $('setParallel').value = settings.parallel;
     $('setWorker').value = settings.worker || '';
+    $('connInfo').textContent = config
+      ? '🤖 ' + (config.botName || config.botUsername || 'البوت') +
+        (config.channelName ? ' • قناة التخزين #' + config.channelName : '')
+      : 'غير متصل';
     $('settingsDlg').showModal();
   });
   $('settingsForm').addEventListener('submit', () => {
@@ -469,12 +546,32 @@
   $('btnCloseShare').addEventListener('click', () => $('shareDlg').close());
   $('btnClosePreview').addEventListener('click', () => $('previewDlg').close());
 
+  $('btnChangeChannel').addEventListener('click', async () => {
+    if (!config) return;
+    $('settingsDlg').close();
+    toast('جارٍ جلب قنواتك…');
+    try {
+      const { channels } = await listTextChannels();
+      const target = await pickChannel(channels);
+      if (!target) return;
+      config.channelId = target.channelId;
+      config.guildId = target.guildId;
+      config.channelName = target.name;
+      save(LS.cfg, config);
+      toast('✅ قناة التخزين صارت #' + target.name);
+      syncFromChannel(false);
+    } catch (e) { toast('❌ ' + e.message); }
+  });
+
+  $('btnPreviewShare').addEventListener('click', () => { if (previewManifest) doShare(previewManifest); });
+  $('btnPreviewDownload').addEventListener('click', () => { if (previewManifest) doDownload(previewManifest); });
+
   /* ---------- Boot ---------- */
   if (config && config.token && config.channelId) {
     $('inToken').value = config.token;
-    $('inChannel').value = config.channelId;
-    showApp('');
-    api('/users/@me').then((me) => showApp(me.username)).catch(() => {
+    $('inBotName').value = config.botName || '';
+    showApp(config.botName || '');
+    api('/users/@me').then((me) => showApp(config.botName || me.username)).catch(() => {
       $('connState').textContent = '🟠 التوكن المحفوظ ما اشتغل — راجع الإعدادات';
     });
     syncFromChannel(true);

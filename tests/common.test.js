@@ -29,5 +29,13 @@ const DCW = require('../assets/common.js');
   assert.strictEqual(exp, parseInt('677f0000', 16) * 1000);
   assert.strictEqual(DCW.canonicalCdnUrl('https://cdn.discordapp.com/a/b?ex=1'), 'https://cdn.discordapp.com/a/b');
 
+  // Preview helpers: CSV parsing + file-kind detection
+  const P = require('../assets/preview.js');
+  assert.deepStrictEqual(P.parseCsv('a,b\n"1,2",3', ','), [['a','b'],['1,2','3']]);
+  assert.strictEqual(P.kindOf({ name: 'x.docx', type: '' }), 'office');
+  assert.strictEqual(P.kindOf({ name: 'x.mp4', type: '' }), 'video');
+  assert.strictEqual(P.kindOf({ name: 'x.zip', type: '' }), 'zip');
+  assert.strictEqual(P.kindOf({ name: 'x.rar', type: '' }), 'binary');
+
   console.log('✅ all tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

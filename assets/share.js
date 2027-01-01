@@ -92,16 +92,7 @@
   $('btnPreview').addEventListener('click', async () => {
     try {
       const blob = await buildBlob();
-      const url = URL.createObjectURL(blob);
-      const t = payload.type || '';
-      let html = '<p class="muted">ما فيه معاينة لهالنوع — نزّله.</p>';
-      if (t.startsWith('image/')) html = '<img alt="">';
-      else if (t.startsWith('video/')) html = '<video controls autoplay style="max-width:100%"></video>';
-      else if (t.startsWith('audio/')) html = '<audio controls autoplay style="width:100%"></audio>';
-      else if (t === 'application/pdf') html = '<iframe title="PDF"></iframe>';
-      $('sharePreview').innerHTML = html;
-      const el = $('sharePreview').firstElementChild;
-      if (el && el.tagName !== 'P') el.src = url;
+      await window.DCWPreview.render($('sharePreview'), payload, blob);
     } catch (e) { fail(e); }
   });
 
